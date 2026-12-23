@@ -15,7 +15,7 @@ CareerOS is a career workspace for evidence-backed job matching, application tra
 - Sourced company research notes, outreach drafts and outcomes, suppression list and basic response metrics.
 - Application pipeline tracker with saved, awaiting-response, HR, screening, interview-round, offer, rejection and withdrawal states, plus notes and follow-up dates.
 - Candidate evidence review, achievement approval, workflow trace, skill gap summary and JSON backup.
-- Web dashboard and REST API. Local-first, no model key required.
+- Browser dashboard and optional Streamlit dashboard backed by the same REST API and local SQLite store.
 - Role-research links for Reddit, Indeed, Glassdoor, Blind/Fishbowl, public professional profiles, and official company materials. Research is recorded as user-reviewed, source-linked notes; the app does not claim to browse or verify those sources automatically.
 
 Keyword and TF-IDF matching work without model keys. Optional semantic matching uses a local Sentence Transformers model after installation and downloads its model weights on first use. Model-backed workflows remain replaceable; no hosted model API is required. LinkedIn is not scraped. Public ATS boards are used where available.
@@ -27,12 +27,12 @@ Requires Python 3.11 or newer.
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -e '.[docs,test]'
+pip install -e '.[docs,test,streamlit]'
 careeros init
 uvicorn careeros.api:app --reload
 ```
 
-Open http://127.0.0.1:8000. For first setup the app creates a local SQLite database at `data/careeros.db`. Change `CAREEROS_DB` to use another path. The API docs are at `/docs`.
+Open http://127.0.0.1:8000. For first setup the app creates a local SQLite database at `data/careeros.db`. Change `CAREEROS_DB` to use another path. The API docs are at `/docs`. To use the Streamlit dashboard in a second terminal, run `streamlit run src/careeros/streamlit_app.py`. It connects to the API at `CAREEROS_API_URL` (default `http://127.0.0.1:8000`) and uses `CAREEROS_API_TOKEN` when the API is in production mode. Set `CAREEROS_TIMEZONE` for interview event times (default `America/New_York`).
 
 ## API examples
 
@@ -47,11 +47,11 @@ Resume and public GitHub README upload are available in the candidate profile pa
 
 ## Candidacy review standard
 
-CareerOS gives a first-pass evidence match, not hiring odds. See [the candidacy review standard](docs/candidacy-review-standard.md) for the required research, evidence checks, realistic apply/skip recommendation, and resume/cover-letter rules. The Job match panel opens targeted public searches for employee feedback, role profiles, and official company material; inspect the pages, note their dates and limits, and save useful findings in Research before making a candidacy judgment. CareerOS does not scrape review sites or verify public profiles automatically. The dashboard also tracks applications through status, interview notes, and follow-up dates.
+CareerOS gives a first-pass evidence match, not hiring odds. See [the candidacy review standard](docs/candidacy-review-standard.md) for the required research, evidence checks, realistic apply/skip recommendation, and resume/cover-letter rules. The Streamlit Candidacy review panel opens targeted public searches for employee feedback, role profiles, and official company material. Save dated notes under the five research categories, then submit the job URL, description, and explicit hard-gate assessments to `POST /api/candidacy/review`. The endpoint reports **Apply**, **Apply as a stretch**, **Do not prioritize**, or **Review incomplete** with source coverage and evidence. CareerOS does not scrape review sites or verify public profiles automatically.
 
 ## Application tracker
 
-The dashboard lets you move each saved application through Saved, Applied, Applied — waiting for a response, HR call, recruiter screening, interview, technical interview, final interview, Offer, Rejected, and Withdrawn. Each application keeps notes and a next follow-up date. The tracker is backed by `GET /api/applications` and `PATCH /api/applications/{application_id}`; status changes update the stored record and its timestamp.
+The Streamlit dashboard lets you move each saved application through Saved, Applied, Applied — waiting for a response, HR call, recruiter screening, interview, technical interview, final interview, Offer, Rejected, and Withdrawn. Each application keeps notes, a next follow-up date, a stage-change history, and scheduled HR/interview events. It uses the same FastAPI service and SQLite store as the browser dashboard. Updates use `PATCH /api/applications/{application_id}` and stage changes are retained.
 
 ## Controlled application workflow
 
