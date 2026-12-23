@@ -7,6 +7,9 @@ CareerOS is a career workspace for evidence-backed job matching, application tra
 - Candidate profile, experience, achievement and evidence records stored in SQLite.
 - Text search and a transparent hybrid job-fit score based on matching skills and evidence.
 - Job analysis with strengths, gaps, contribution ideas and evidence links.
+- PDF, DOCX and TXT resume ingestion as unverified source material.
+- Tailored PDF and DOCX resume exports; all selected claims link to candidate records.
+- Offline ranking metrics: Precision@K, Recall@K and NDCG@K.
 - Tailored resume draft generation as structured content, with each bullet linked to source evidence.
 - Job intake from Greenhouse and Lever public board endpoints, deduplication and application tracking.
 - Outreach drafts and outcomes, approval state, suppression list and basic response metrics.
@@ -36,6 +39,8 @@ curl -X POST http://127.0.0.1:8000/api/jobs/analyze \
   -H 'Content-Type: application/json' \
   -d '{"title":"Applied ML Engineer","company":"Example","description":"Python, PyTorch, simulation and model evaluation"}'
 ```
+
+Resume upload is available in the candidate profile panel. Exports are available after entering a job description. PDF and DOCX parsing/export use the optional `docs` dependencies. The `careeros.evaluation` module provides ranking metrics for manually labelled relevance data.
 
 ## Project map
 
