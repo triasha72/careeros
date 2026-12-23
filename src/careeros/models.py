@@ -19,8 +19,12 @@ class ExperienceType(StrEnum):
 class ApplicationStatus(StrEnum):
     SAVED = "saved"
     APPLIED = "applied"
+    APPLIED_NO_RESPONSE = "applied_no_response"
+    HR_CALL = "hr_call"
     SCREENING = "screening"
     INTERVIEW = "interview"
+    TECHNICAL_INTERVIEW = "technical_interview"
+    FINAL_INTERVIEW = "final_interview"
     OFFER = "offer"
     REJECTED = "rejected"
     WITHDRAWN = "withdrawn"
@@ -96,6 +100,11 @@ class Application(BaseModel):
     notes: str = ""
     follow_up_date: date | None = None
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class ApplicationUpdate(BaseModel):
+    status: ApplicationStatus | None = None
+    notes: str | None = Field(default=None, max_length=10_000)
+    follow_up_date: date | None = None
 
 class OutreachDraft(BaseModel):
     id: str
