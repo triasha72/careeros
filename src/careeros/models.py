@@ -1,6 +1,6 @@
 from datetime import date, datetime, timezone
 from enum import StrEnum
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, Field
 
 class EvidenceType(StrEnum):
     RESUME = "resume"
