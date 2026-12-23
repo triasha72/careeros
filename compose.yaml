@@ -1,0 +1,24 @@
+services:
+  careeros:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      CAREEROS_ENV: production
+      CAREEROS_API_TOKEN: ${CAREEROS_API_TOKEN:?Set CAREEROS_API_TOKEN in .env}
+      CAREEROS_DB: /app/data/careeros.db
+      CAREEROS_GREENHOUSE_BOARDS: ${CAREEROS_GREENHOUSE_BOARDS:-}
+      CAREEROS_LEVER_BOARDS: ${CAREEROS_LEVER_BOARDS:-}
+      CAREEROS_TIMEZONE: ${CAREEROS_TIMEZONE:-America/New_York}
+      CAREEROS_DAILY_HOUR: ${CAREEROS_DAILY_HOUR:-7}
+      CAREEROS_DAILY_MINUTE: ${CAREEROS_DAILY_MINUTE:-0}
+    volumes:
+      - careeros-data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+volumes:
+  careeros-data:
