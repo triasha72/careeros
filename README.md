@@ -4,7 +4,7 @@ CareerOS is a career workspace for evidence-backed job matching, application tra
 
 ## What works today
 
-- Candidate profile, experience, achievement and evidence records stored in SQLite.
+- Candidate profile, experience, achievement and evidence records stored in SQLite, including public GitHub README ingestion.
 - Text search and a transparent hybrid job-fit score based on matching skills and evidence.
 - Job analysis with strengths, gaps, contribution ideas and evidence links, plus a four-step workflow trace and claim-source checks.
 - PDF, DOCX and TXT resume ingestion as unverified source material.
@@ -16,7 +16,7 @@ CareerOS is a career workspace for evidence-backed job matching, application tra
 - Candidate evidence review, achievement approval, workflow trace, skill gap summary and JSON backup.
 - Web dashboard and REST API. Local-first, no model key required.
 
-The initial matching method is intentionally explainable and deterministic. A replaceable model layer, background scheduling, richer document parsing, and provider integrations can be added without tying the project to one paid service. LinkedIn is not scraped. Public ATS boards are used where available.
+Keyword and TF-IDF matching work without model keys. Optional semantic matching uses a local Sentence Transformers model after installation and downloads its model weights on first use. Model-backed workflows remain replaceable; no hosted model API is required. LinkedIn is not scraped. Public ATS boards are used where available.
 
 ## Quick start
 
@@ -41,7 +41,7 @@ curl -X POST http://127.0.0.1:8000/api/jobs/analyze \
   -d '{"title":"Applied ML Engineer","company":"Example","description":"Python, PyTorch, simulation and model evaluation"}'
 ```
 
-Resume upload is available in the candidate profile panel. Exports are available after entering a job description. PDF and DOCX parsing/export use the optional `docs` dependencies. The `careeros.evaluation` module provides ranking metrics for manually labelled relevance data.
+Resume and public GitHub README upload are available in the candidate profile panel. GitHub ingestion reads only the public repository README through the official REST API; imported content stays unverified until you review it. A `GITHUB_TOKEN` environment variable can raise the API rate limit for public reads and needs only read access. For semantic matching, install `pip install -e ".[semantic]"`; model weights are downloaded on first semantic request. Resume upload is available in the candidate profile panel. Exports are available after entering a job description. PDF and DOCX parsing/export use the optional `docs` dependencies. The `careeros.evaluation` module provides ranking metrics for manually labelled relevance data.
 
 ## Project map
 
@@ -54,7 +54,7 @@ Resume upload is available in the candidate profile panel. Exports are available
 
 ## Privacy and safety
 
-Candidate and outreach data remain local by default. Do not add private contact data without a legitimate source. CareerOS never sends email. Drafts require a human to review and send them. This version is a personal-use foundation, not a multi-user hosted service: before public deployment, add authentication, encrypted secrets, backups, retention controls and a managed database.
+Candidate and outreach data remain local by default. Do not add private contact data without a legitimate source. CareerOS never sends email. Drafts require a human to review and send them. This version is a personal-use foundation, not a multi-user hosted service: use the single-user token only behind HTTPS and a trusted reverse proxy. A managed database, independently stored backups, retention controls and monitoring are still needed for a resilient hosted service.
 
 ## Development
 
@@ -64,7 +64,7 @@ pytest
 
 ## Ranking comparison and data review
 
-Candidate source records can be reviewed in the profile panel. Reviews record the candidate and time. Reviewing a source does not automatically verify achievements; add and confirm those separately. Saved roles can be ranked with TF-IDF. To compare the keyword and TF-IDF baselines, label saved job IDs with relevance 0–3 and call `POST /api/evaluation/ranking` with `{"relevance":{"JOB_ID":3},"k":5}`. Download a full local data backup from the job board panel or `GET /api/backup`.
+Candidate source records can be reviewed in the profile panel. Reviews record the candidate and time. Reviewing a source does not automatically verify achievements; add and confirm those separately. Saved roles can be ranked by keyword overlap, TF-IDF, or optional semantic similarity. To compare methods, label saved job IDs with relevance 0–3 and call `POST /api/evaluation/ranking` with `{"relevance":{"JOB_ID":3},"k":5}`. Labels and job IDs stay in your local database; the endpoint returns Precision@K, Recall@K and NDCG@K for the available methods. Download a full local data backup from the job board panel or `GET /api/backup`.
 
 For a single-user deployment behind a trusted HTTPS host, set `CAREEROS_ENV=production` and a long random `CAREEROS_API_TOKEN`. Requests under `/api/` then require the token in `X-CareerOS-Token`; the dashboard's Workspace access button stores it in that browser. This is a basic single-user gate, not multi-user authentication or a replacement for a properly secured reverse proxy.
 
@@ -76,9 +76,9 @@ To refresh configured public boards automatically each day while the app process
 
 ## Current limits
 
-CareerOS is still a single-user local application. Public deployment needs managed storage and backups, HTTPS and reverse proxy hardening, a stronger authentication system, and operational monitoring. Matching uses lexical and TF-IDF scoring rather than a semantic embedding model; its report is an aid to review, not an employment decision. Board refresh supports Greenhouse and Lever only. Research notes are user supplied; the app does not discover people or send outreach. Daily email delivery, contact discovery, polished resume templates, Ashby, and an LLM provider are not included.
+CareerOS is still a single-user local application. Public deployment needs managed storage and backups, HTTPS and reverse proxy hardening, a stronger authentication system, and operational monitoring. Matching can use keyword overlap, TF-IDF or optional local Sentence Transformers retrieval; its report is an aid to review, not an employment decision. Board refresh supports Greenhouse and Lever only. Research notes are user supplied; the app does not discover people or send outreach. Daily email delivery, contact discovery, polished resume templates, Ashby, and an LLM provider are not included.
 
 
 ## Local Docker run
 
-Copy `.env.example` to `.env`, replace the access token with a long random value, then run `docker compose up --build`. The container listens only on localhost port 8000 by default and stores data in a persistent Docker volume. Keep backups outside the machine as well. Do not expose this single-user service directly to the public internet.
+Copy `.env.example` to `.env`, replace the access token with a long random value, then run `docker compose up --build`. The container listens only on localhost port 8000 by default and stores data in a persistent Docker volume. A public GitHub token can be set in `.env` to raise the README API rate limit; only read access is needed. Keep backups outside the machine as well. Do not expose this single-user service directly to the public internet.
