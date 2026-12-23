@@ -79,6 +79,7 @@ def test_candidacy_review_stays_incomplete_without_source_coverage(tmp_path, mon
         "job": {
             "title": "Scientific ML Engineer",
             "company": "Example",
+            "url": "https://example.com/jobs/scientific-ml",
             "description": "Python and scientific machine learning experience required.",
         },
         "hard_gates": [
@@ -148,6 +149,7 @@ def test_candidacy_review_can_recommend_apply_only_with_sources_gates_and_verifi
         "job": {
             "title": "Scientific ML Engineer",
             "company": "Example",
+            "url": "https://example.com/jobs/scientific-ml",
             "description": "Python and scientific machine learning experience required.",
         },
         "hard_gates": [
@@ -175,6 +177,7 @@ def test_candidacy_review_does_not_prioritize_an_unmet_required_gate(tmp_path, m
         "job": {
             "title": "Scientific ML Engineer",
             "company": "Example",
+            "url": "https://example.com/jobs/scientific-ml",
             "description": "Python and scientific machine learning experience required.",
         },
         "hard_gates": [
