@@ -34,6 +34,32 @@ def tailor(store:Store,job:JobInput):
     workflow=[{"step":"Candidate evidence retrieval","status":"complete","detail":f"Selected {len(selected)} achievement records."},{"step":"Fit review","status":"complete","detail":f"Explainable baseline score: {analysis.fit_score}/100."},{"step":"Resume drafting","status":"complete","detail":f"Prepared {len(bullets)} evidence-linked bullets."},{"step":"Claim check","status":"ready_for_candidate_review" if ready else "needs_review","detail":f"{sum(c['supported'] for c in claim_checks)} of {len(claim_checks)} bullets have source records; review each linked source before use."}]
     return {"profile":store.profile(),"job":job,"analysis":analysis,"workflow":workflow,"claim_checks":claim_checks,"resume":{"headline":job.title,"summary":store.profile().summary,"skills":analysis.matched_skills,"experience":bullets,"warning":"Review each claim against its linked source before exporting or using this draft. Unsupported claims need evidence; unverified claims need your review."}}
 
+def resume_comparison(store: Store, job: JobInput):
+    """Show which saved candidate records a role-specific draft uses or omits."""
+    draft=tailor(store,job)
+    achievements=store.get_all("achievements",Achievement)
+    selected={item["achievement_id"] for item in draft["resume"]["experience"]}
+    profile=store.profile()
+    return {
+        "job":job,
+        "before":{"headline":profile.headline,"summary":profile.summary,"skills":profile.skills,"achievements":[{"id":item.id,"statement":item.statement,"skills":item.skills,"verified":item.verified} for item in achievements]},
+        "after":draft["resume"],
+        "changes":{"headline":{"before":profile.headline,"after":job.title},"summary":{"before":profile.summary,"after":profile.summary,"changed":False},"skills_added":draft["analysis"].matched_skills,"skills_not_selected":[skill for skill in profile.skills if skill.casefold() not in {value.casefold() for value in draft["analysis"].matched_skills}],"achievements_selected":[item for item in achievements if item.id in selected],"achievements_not_selected":[item for item in achievements if item.id not in selected]},
+        "claim_checks":draft["claim_checks"],
+        "review_required":True,
+        "notice":"This comparison shows selection changes only. It does not rewrite achievement wording or verify claims; review every source and wording before use.",
+    }
+
+def interview_prep(store: Store, job: JobInput):
+    """Create evidence-led practice prompts without inventing candidate answers."""
+    analysis=job_analysis(store,job)
+    prompts=[]
+    for achievement in analysis.evidence[:5]:
+        prompts.append({"type":"evidence","question":f"Walk me through this work: {achievement.statement}","evidence_id":achievement.id,"evidence":achievement.statement,"verified":achievement.verified,"follow_ups":["What was your specific contribution?","How did you evaluate the result?","What trade-offs or limitations did you encounter?"],"answer":"Prepare your own answer from the linked source; CareerOS does not fill in results or personal details."})
+    for gap in analysis.gaps[:5]:
+        prompts.append({"type":"gap","question":f"How would you address this requirement? {gap}","evidence_id":None,"evidence":None,"verified":False,"follow_ups":["What related experience can you honestly point to?","What would you need to learn or verify?"],"answer":"State the gap plainly, then explain only relevant transferable experience and a concrete learning plan."})
+    return {"job":{"title":job.title,"company":job.company,"url":job.url},"fit_score":analysis.fit_score,"prompts":prompts,"notice":"Practice guide based on the job description and saved candidate records. It is not a prediction of interview questions. Do not present an unverified achievement as confirmed."}
+
 def outreach_draft(profile:CandidateProfile,company:str,recipient_name:str,recipient_role:str,source_url:str,reason:str):
     name=recipient_name.strip() or "there"
     evidence="; ".join(profile.skills[:3])

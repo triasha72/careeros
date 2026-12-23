@@ -17,7 +17,7 @@ import httpx
 import zipfile
 from .models import *
 from .store import Store, uid
-from .services import job_analysis, save_job, tailor, outreach_draft, outreach_metrics, resume_pdf, resume_docx, extract_resume_text
+from .services import job_analysis, save_job, tailor, resume_comparison, interview_prep, outreach_draft, outreach_metrics, resume_pdf, resume_docx, extract_resume_text
 from .orchestrator import run_application_workflow
 from .collectors import ashby, greenhouse, lever, github_readme
 
@@ -240,6 +240,12 @@ async def collect_jobs(source:str,board:str):
     except httpx.HTTPError as e: raise HTTPException(502,f"Could not reach job board: {e}")
 @app.post("/api/resume/tailor")
 def resume_tailor(j:JobInput): return tailor(store,j)
+@app.post("/api/resume/compare")
+def compare_resume(j: JobInput): return resume_comparison(store,j)
+@app.post("/api/interview/prep")
+def prepare_interview(j: JobInput):
+    try: return interview_prep(store,j)
+    except RuntimeError as exc: raise HTTPException(503,str(exc))
 @app.post("/api/outreach/drafts")
 def draft_outreach(company:str,reason:str,recipient_name:str="",recipient_role:str="",source_url:str=""):
     if len(reason.strip())<10: raise HTTPException(422,"Explain a specific, truthful reason for contacting this person")
@@ -348,6 +354,7 @@ def rank_saved_jobs(method: str="tfidf"):
     achievements=store.get_all("achievements",Achievement)
     ranked=[]
     for job in store.jobs():
+        if not job.is_open: continue
         try:
             scores=score_achievements(job.title+" "+job.description,achievements,method)
             evidence=rank_achievements(job.title+" "+job.description,achievements,method,limit=3)
@@ -364,7 +371,8 @@ def evaluate_rankers(labels: RelevanceLabels):
     for method in ("keyword","tfidf","hybrid","semantic"):
         try:
             scored=[]
-            for id,job in by_id.items():
+            for id in labels.relevance:
+                job=by_id[id]
                 evidence_score=max(score_achievements(job.title+" "+job.description,achievements,method).values(),default=0)
                 scored.append((evidence_score,id))
             ranked=[id for _,id in sorted(scored,reverse=True)]

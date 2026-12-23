@@ -62,8 +62,19 @@ class Store:
         """Save a complete public board snapshot and mark missing listings closed."""
         prefix=f"{source}:{board}:"; seen=set(); saved=0
         for job,external_id in jobs:
-            record=self.add_job(Job(id=uid(),external_id=external_id,**job.model_dump()))
-            if record.external_id and record.external_id.startswith(prefix): seen.add(record.external_id)
+            with self.connect() as d:
+                row=d.execute("SELECT id,data FROM jobs WHERE external_id=?",(external_id,)).fetchone()
+            if row:
+                record=load(Job,row["data"])
+                record.title=job.title; record.company=job.company; record.description=job.description
+                record.location=job.location; record.url=job.url; record.source=job.source
+                record.posted_at=job.posted_at; record.last_seen_at=datetime.now(timezone.utc)
+                record.is_open=True; record.closed_at=None
+                with self.connect() as d: d.execute("UPDATE jobs SET data=? WHERE id=?",(dump(record),record.id))
+            else:
+                record=Job(id=uid(),external_id=external_id,last_seen_at=datetime.now(timezone.utc),**job.model_dump())
+                with self.connect() as d: d.execute("INSERT INTO jobs VALUES(?,?,?)",(record.id,record.external_id,dump(record)))
+            if record.external_id.startswith(prefix): seen.add(record.external_id)
             saved+=1
         now=datetime.now(timezone.utc)
         with self.connect() as d:

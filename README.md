@@ -55,6 +55,12 @@ Resume and public GitHub README upload are available in the candidate profile pa
 
 CareerOS gives a first-pass evidence match, not hiring odds. See [the candidacy review standard](docs/candidacy-review-standard.md) for the required research, evidence checks, realistic apply/skip recommendation, and resume/cover-letter rules. The Streamlit Candidacy review panel opens targeted public searches for employee feedback, role profiles, and official company material. Save dated notes under the five research categories, then submit the job URL, description, and explicit hard-gate assessments to `POST /api/candidacy/review`. The endpoint reports **Apply**, **Apply as a stretch**, **Do not prioritize**, or **Review incomplete** with current source coverage and evidence. Notes older than `CAREEROS_RESEARCH_MAX_AGE_DAYS` (90 days by default) are marked stale. CareerOS does not scrape review sites or verify public profiles automatically.
 
+## Tailored resume review and interview practice
+
+The Streamlit **Resume and interview** tab compares which saved achievements and skills a role-specific draft selects or leaves out. It shows verification status and keeps achievement wording unchanged. The same tab creates practice prompts from matched evidence and missing requirements; it does not invent answers. Review each source and write your own response before using any draft.
+
+The API endpoints are `POST /api/resume/compare` and `POST /api/interview/prep`; both accept the usual job JSON with title, company, description, and optional posting URL. Resume comparison is a selection view, not a visual PDF diff or a rewritten master resume.
+
 ## Application tracker
 
 The Streamlit dashboard lets you move each saved application through Saved, Applied, Applied — waiting for a response, HR call, recruiter screening, interview, technical interview, final interview, Offer, Rejected, and Withdrawn. Each application keeps notes, a next follow-up date, a stage-change history, and scheduled HR/interview events. It uses the same FastAPI service and SQLite store as the browser dashboard. Updates use `PATCH /api/applications/{application_id}` and stage changes are retained.

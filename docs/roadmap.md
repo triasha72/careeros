@@ -78,11 +78,11 @@ The daily workflow is only partly automated today. CareerOS does not search Link
 - [x] Return source IDs, URLs, source types, check dates, and freshness in candidacy review results.
 - [x] Return source details and review status for each tailored achievement claim.
 - [x] Show claim/source review details in the browser dashboard and ask for human confirmation before resume export.
-- [ ] Add permitted, dated company and team research sources with saved excerpts and URLs.
-- [ ] Add interview preparation tied to role requirements and the candidate's own evidence.
-- [ ] Add a clear before/after comparison for tailored resume content and require review of changed text.
+- [x] Keep user-reviewed company and team notes with source URL, date checked, category, and findings; link to permitted public research pages.
+- [x] Add interview practice prompts tied to matched achievements and missing evidence, without inventing candidate answers.
+- [x] Show which skills and achievements a role-specific draft selects or leaves out, and require a human review before use.
 
-**Progress:** stale research and evidence review are more visible. Company research discovery, interview preparation, and a change-by-change resume comparison remain open.
+**Progress:** source freshness, claim provenance, selection comparison, and evidence-led interview practice are implemented. CareerOS still does not automatically browse research sites or rewrite achievement claims.
 
 ## Stage 4: Measure matching quality
 

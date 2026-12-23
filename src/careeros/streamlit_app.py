@@ -264,6 +264,58 @@ def show_research():
         st.info("No source notes saved yet.")
 
 
+def show_application_tools():
+    st.header("Resume comparison and interview practice")
+    st.caption("Use the current job posting. Results are drafts based on saved candidate records.")
+    with st.form("application_tools"):
+        title=st.text_input("Role title",key="tools_title")
+        company=st.text_input("Company",key="tools_company")
+        job_url=st.text_input("Official job posting URL",key="tools_url")
+        description=st.text_area("Full job description",height=180,key="tools_description")
+        action=st.radio("Prepare",["Compare tailored resume with saved profile","Build interview practice prompts"],horizontal=True)
+        submitted=st.form_submit_button("Prepare review",type="primary")
+    if submitted:
+        if len(description.strip())<20:
+            st.error("Paste the current job description first.")
+            return
+        payload={"title":title,"company":company,"description":description,"url":job_url,"source":"manual"}
+        endpoint="/api/resume/compare" if action.startswith("Compare") else "/api/interview/prep"
+        result=api(endpoint,"POST",payload)
+        if result:
+            st.session_state["application_tools_result"]=(action,result)
+    saved=st.session_state.get("application_tools_result")
+    if not saved:
+        return
+    action,result=saved
+    if action.startswith("Compare"):
+        st.subheader("What the tailored draft selects")
+        st.write(f"**Headline:** {result['changes']['headline']['before']} → {result['changes']['headline']['after']}")
+        st.write("**Skills included:** " + (", ".join(result["changes"]["skills_added"]) or "None selected"))
+        st.write("**Profile skills left out:** " + (", ".join(result["changes"]["skills_not_selected"]) or "None"))
+        left,right=st.columns(2)
+        with left:
+            st.markdown("**Selected achievements**")
+            for item in result["changes"]["achievements_selected"]:
+                st.write(f"- {item['statement']} ({'verified' if item['verified'] else 'needs review'})")
+        with right:
+            st.markdown("**Not selected for this role**")
+            for item in result["changes"]["achievements_not_selected"]:
+                st.write(f"- {item['statement']}")
+        st.warning(result["notice"])
+    else:
+        st.subheader(f"Practice prompts · {result['job']['title']}")
+        for prompt in result["prompts"]:
+            with st.expander(prompt["question"]):
+                if prompt["evidence"]:
+                    st.caption(f"Linked achievement · {'verified' if prompt['verified'] else 'needs review'}")
+                    st.write(prompt["evidence"])
+                st.markdown("**Follow-up questions**")
+                for question in prompt["follow_ups"]:
+                    st.write(f"- {question}")
+                st.info(prompt["answer"])
+        st.caption(result["notice"])
+
+
 def show_tracker():
     st.header("Application tracker")
     applications = api("/api/applications") or []
@@ -366,13 +418,15 @@ def main():
     st.caption("Career decisions grounded in evidence, company research, and an honest view of gaps.")
     if API_TOKEN:
         st.caption("API access token loaded from CAREEROS_API_TOKEN.")
-    tabs = st.tabs(["Candidacy review", "Applications", "Research"])
+    tabs = st.tabs(["Candidacy review", "Applications", "Research", "Resume and interview"])
     with tabs[0]:
         show_candidacy()
     with tabs[1]:
         show_tracker()
     with tabs[2]:
         show_research()
+    with tabs[3]:
+        show_application_tools()
 
 
 if __name__ == "__main__":
