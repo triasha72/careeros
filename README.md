@@ -1,5 +1,11 @@
 # CareerOS
 
+**CareerOS is a career intelligence and job search system** for reviewing a role, checking it against documented experience, preparing an honest application, and tracking the process.
+
+The long-term direction is a multi-agent platform with specialist steps for candidate knowledge, job discovery, company research, candidacy evaluation, resume engineering, claim verification, and career development. The current product already has the core records, matching, resume workflow, source notes, tracker, and a controlled LangGraph workflow. That workflow is deterministic today; it does not run seven independent LLM agents. We are building the evidence and evaluation foundations first so future model-assisted steps can be checked and reviewed.
+
+See the [product and technical roadmap](docs/roadmap.md) for the workflow architecture, shipped milestones, and staged plan.
+
 CareerOS is a career workspace for evidence-backed job matching, application tracking, resume tailoring and professional outreach. Its key rule is simple: generated materials can reorganize and clarify verified experience, but cannot add unsupported claims.
 
 ## What works today
