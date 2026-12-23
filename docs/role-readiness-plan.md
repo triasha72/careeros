@@ -89,3 +89,18 @@ Keep a separate résumé version and source list for each target:
 - [McKinsey — Senior Data Scientist, Scientific AI](https://www.mckinsey.com/careers/search-jobs/jobs/seniordatascientist-scientificai-106244)
 
 Job listings change. Recheck the employer's page before acting.
+
+
+## Public source check — 23 December 2026
+
+I checked the public portfolio and linked repositories against the résumé. These sources corroborate that the claims are represented consistently in public materials; this is not an independent rerun of the experiments or an audit of original employer/research records.
+
+| Résumé claim | Public source check |
+|---|---|
+| 15,120 simulation cases; 45% candidate failures; 96.8% accuracy; 0.986 ROC AUC on unseen geometries | The [portfolio case study](https://triasha72.github.io/Portfolio/case-srm.html) lists 15,120 cases, 6,804 candidate failures (45%), and the same accuracy/AUC. |
+| AIRFAANS comparison on 200 full-mesh interpolation tests across three matched seeds and three architectures | The [AIRFAANS portfolio case](https://triasha72.github.io/Portfolio/case-airfaans.html) reports the same setup and metric summary. The [repository README](https://github.com/triasha72/AIRFAANS) documents the experiment, evidence bundles, and limits. |
+| Surrogate modeling, grouped physical-design splits, and R² 0.8145 | The [Surrogate Model Learning README](https://github.com/triasha72/Surrogate-model-learning/blob/main/READMe.md) reports the UCI Airfoil Self-Noise grouped holdout result, R² 0.8145, plus split sensitivity and uncertainty limitations. Do not conflate this project with the separate GREET/SAF research claim. |
+| Atlanta mobility prototype scope | The [repository README](https://github.com/triasha72/atlanta-mobility-resilience-digital-twin) describes a reproducible road-network resilience prototype and explicitly says it is not a calibrated traffic assignment model. |
+
+The public materials reviewed here do **not** independently substantiate the GREET/SAF sponsor deliverable, the estimated 5% Rolls-Royce cost reduction, or the detailed employment dates. Keep those claims if they are verified against your own records, as you confirmed, and retain suitable private or permissioned source evidence for applications. Do not publish confidential employer or sponsor material to make a résumé claim easier to verify.
+
