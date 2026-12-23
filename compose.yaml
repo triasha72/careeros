@@ -2,7 +2,7 @@ services:
   careeros:
     build: .
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:18000:8000"
     environment:
       CAREEROS_ENV: production
       CAREEROS_API_TOKEN: ${CAREEROS_API_TOKEN:?Set CAREEROS_API_TOKEN in .env}
