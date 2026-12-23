@@ -3,7 +3,15 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from io import BytesIO
 from fastapi import FastAPI, HTTPException, UploadFile, File
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, JSONResponse
+from fastapi import Request
+import hmac, os
+from .evaluation import evaluate
+from .matching import rank_achievements, score_achievements
+from .discovery import refresh, scheduled_refresh
+from apscheduler.schedulers.background import BackgroundScheduler
+from zoneinfo import ZoneInfo
+from datetime import timedelta
 from fastapi.responses import HTMLResponse
 import httpx
 from .models import *
@@ -12,13 +20,33 @@ from .services import job_analysis, save_job, tailor, outreach_draft, outreach_m
 from .collectors import greenhouse, lever
 
 store=Store()
+scheduler=BackgroundScheduler()
 @asynccontextmanager
 async def lifespan(app):
-    store.init(); yield
+    store.init()
+    boards=os.getenv("CAREEROS_GREENHOUSE_BOARDS","").strip() or os.getenv("CAREEROS_LEVER_BOARDS","").strip()
+    if boards:
+        hour=max(0,min(23,int(os.getenv("CAREEROS_DAILY_HOUR","7"))))
+        minute=max(0,min(59,int(os.getenv("CAREEROS_DAILY_MINUTE","0"))))
+        timezone_name=os.getenv("CAREEROS_TIMEZONE","America/New_York")
+        scheduler.add_job(lambda: scheduled_refresh(store),"cron",hour=hour,minute=minute,timezone=ZoneInfo(timezone_name),id="daily-job-discovery",replace_existing=True)
+        scheduler.start()
+    try: yield
+    finally:
+        if scheduler.running: scheduler.shutdown(wait=False)
 app=FastAPI(title="CareerOS",description="Evidence-backed career intelligence, job matching and application tracking.",version="0.1.0",lifespan=lifespan)
 
 @app.get("/health")
 def health(): return {"status":"ok"}
+
+@app.middleware("http")
+async def protect_production(request: Request, call_next):
+    if os.getenv("CAREEROS_ENV", "local").lower()=="production" and request.url.path.startswith("/api/"):
+        expected=os.getenv("CAREEROS_API_TOKEN", "")
+        supplied=request.headers.get("x-careeros-token", "")
+        if not expected or not hmac.compare_digest(expected,supplied):
+            return JSONResponse({"detail":"Sign in with the configured CareerOS access token."},status_code=401)
+    return await call_next(request)
 @app.get("/",response_class=HTMLResponse)
 def home(): return Path(__file__).parent.parent.parent.joinpath("static/index.html").read_text()
 @app.get("/api/profile")
@@ -32,7 +60,23 @@ def add_experience(x:Experience): return store.put("experiences","Experience",x)
 @app.get("/api/achievements")
 def achievements(): return store.get_all("achievements",Achievement)
 @app.post("/api/achievements")
-def add_achievement(x:Achievement): return store.put("achievements","Achievement",x)
+def add_achievement(x:Achievement):
+    evidence=[store.get("evidence",Evidence,i) for i in x.evidence_ids]
+    if any(item is None for item in evidence): raise HTTPException(422,"Every evidence ID must exist")
+    if x.verified and (not evidence or any(not item.verified for item in evidence)):
+        raise HTTPException(422,"Review all linked source records before verifying this achievement")
+    return store.put("achievements","Achievement",x)
+@app.patch("/api/achievements/{achievement_id}/review")
+def review_achievement(achievement_id: str, review: EvidenceReview):
+    item=store.get("achievements",Achievement,achievement_id)
+    if not item: raise HTTPException(404,"Achievement not found")
+    sources=[store.get("evidence",Evidence,i) for i in item.evidence_ids]
+    if review.verified and (not sources or any(source is None or not source.verified for source in sources)):
+        raise HTTPException(422,"Review every linked source before verifying this achievement")
+    item.verified=review.verified
+    item.verified_by="candidate" if review.verified else None
+    item.verified_at=datetime.now(timezone.utc) if review.verified else None
+    return store.put("achievements","Achievement",item)
 @app.get("/api/evidence")
 def evidence(): return store.get_all("evidence",Evidence)
 @app.post("/api/evidence")
@@ -68,6 +112,8 @@ async def collect_jobs(source:str,board:str):
 def resume_tailor(j:JobInput): return tailor(store,j)
 @app.post("/api/outreach/drafts")
 def draft_outreach(company:str,reason:str,recipient_name:str="",recipient_role:str="",source_url:str=""):
+    if len(reason.strip())<10: raise HTTPException(422,"Explain a specific, truthful reason for contacting this person")
+    if not source_url.startswith(("https://","http://")): raise HTTPException(422,"Add a public source that supports the contact and reason")
     return store.add_outreach(outreach_draft(store.profile(),company,recipient_name,recipient_role,source_url,reason))
 @app.get("/api/outreach")
 def outreach(): return store.outreach()
@@ -118,3 +164,84 @@ def export_resume(format:str,j:JobInput):
     media="application/pdf" if format=="pdf" else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     filename=f"careeros-{j.company.lower().replace(' ','-')}-{format}.{format}"
     return StreamingResponse(BytesIO(data),media_type=media,headers={"Content-Disposition":f'attachment; filename="{filename}"'})
+
+
+@app.patch("/api/evidence/{evidence_id}/review")
+def review_evidence(evidence_id: str, review: EvidenceReview):
+    item=store.get("evidence",Evidence,evidence_id)
+    if not item: raise HTTPException(404,"Evidence record not found")
+    item.verified=review.verified
+    item.verified_by="candidate" if review.verified else None
+    item.verified_at=datetime.now(timezone.utc) if review.verified else None
+    return store.put("evidence","Evidence",item)
+
+@app.get("/api/backup")
+def export_backup():
+    return {"profile":store.profile(),"evidence":store.get_all("evidence",Evidence),"experiences":store.get_all("experiences",Experience),"achievements":store.get_all("achievements",Achievement),"jobs":store.jobs(),"applications":store.applications(),"outreach":store.outreach(),"company_research":store.research_notes(),"exported_at":datetime.now(timezone.utc)}
+
+@app.get("/api/jobs/rank")
+def rank_saved_jobs(method: str="tfidf"):
+    if method not in {"tfidf","keyword"}: raise HTTPException(400,"method must be tfidf or keyword")
+    achievements=store.get_all("achievements",Achievement)
+    ranked=[]
+    for job in store.jobs():
+        scores=score_achievements(job.title+" "+job.description,achievements,method)
+        evidence=rank_achievements(job.title+" "+job.description,achievements,method,limit=3)
+        score=round(100*max(scores.values(),default=0))
+        ranked.append({"job":job,"score":score,"evidence":evidence})
+    return sorted(ranked,key=lambda x:x["score"],reverse=True)
+
+@app.post("/api/evaluation/ranking")
+def evaluate_rankers(labels: RelevanceLabels):
+    by_id={x.id:x for x in store.jobs()}; unknown=set(labels.relevance)-set(by_id)
+    if unknown: raise HTTPException(422,"Every relevance label must refer to a saved job ID")
+    achievements=store.get_all("achievements",Achievement); output={}
+    for method in ("keyword","tfidf"):
+        scored=[]
+        for id,job in by_id.items():
+            evidence_score=max(score_achievements(job.title+" "+job.description,achievements,method).values(),default=0)
+            scored.append((evidence_score,id))
+        ranked=[id for _,id in sorted(scored,reverse=True)]
+        output[method]=evaluate(ranked,labels.relevance,labels.k)
+    return {"results":output,"note":"This comparison is meaningful only for the saved jobs you label. Keep a varied labelled set and treat small samples as preliminary."}
+
+
+@app.get("/api/digest")
+def daily_digest(days: int=1):
+    if days<1 or days>30: raise HTTPException(400,"days must be from 1 to 30")
+    cutoff=datetime.now(timezone.utc)-timedelta(days=days)
+    achievements=store.get_all("achievements",Achievement); rows=[]
+    for job in store.jobs():
+        if job.created_at.replace(tzinfo=timezone.utc)<cutoff: continue
+        report=job_analysis(store,job,job.id)
+        rows.append({"job":job,"fit_score":report.fit_score,"strengths":report.strengths,"gaps":report.gaps})
+    rows.sort(key=lambda row:(row["fit_score"],row["job"].created_at),reverse=True)
+    return {"created_at":datetime.now(timezone.utc),"window_days":days,"new_jobs":len(rows),"opportunities":rows[:25],"notice":"Digest includes roles already in CareerOS during the selected time window. Import boards first; no automatic email is sent."}
+
+
+@app.post("/api/discovery/refresh")
+async def refresh_discovery():
+    return await refresh(store)
+
+
+@app.post("/api/research")
+def add_research_note(note: CompanyResearchNote):
+    if not note.source_url.startswith(("https://", "http://")): raise HTTPException(422,"Use a complete public source URL")
+    return store.put("company_research","CompanyResearchNote",note)
+
+@app.get("/api/research")
+def research_notes(company: str | None=None):
+    rows=store.research_notes()
+    return [row for row in rows if not company or row.company.casefold()==company.casefold()]
+
+@app.get("/api/career/skill-gaps")
+def skill_gaps():
+    jobs=store.jobs(); achievements=store.get_all("achievements",Achievement)
+    known={skill.casefold() for achievement in achievements for skill in achievement.skills}
+    terms=["python","pytorch","tensorflow","jax","scikit-learn","sql","docker","kubernetes","aws","gcp","cuda","distributed training","mlops","model evaluation","llm evaluation","physics-informed neural networks","cfd","numerical methods","simulation","graph neural networks"]
+    gaps=[]
+    for term in terms:
+        frequency=sum(1 for job in jobs if term in (job.title+" "+job.description).casefold())
+        if frequency and term.casefold() not in known:
+            gaps.append({"skill":term,"roles_mentioning":frequency,"project_idea":f"Build a small, measurable project that demonstrates {term} on an engineering dataset and record the result as evidence."})
+    return {"saved_roles":len(jobs),"gaps":sorted(gaps,key=lambda row:row["roles_mentioning"],reverse=True)[:15],"note":"Gap counts reflect saved job descriptions, not a complete market survey. Add a skill to a verified achievement only after you have demonstrated it."}
