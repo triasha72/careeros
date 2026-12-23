@@ -1,0 +1,75 @@
+import json, os, sqlite3, uuid
+from pathlib import Path
+from datetime import datetime, timezone
+from .models import *
+
+def uid() -> str: return str(uuid.uuid4())
+
+def dump(model): return model.model_dump_json()
+def load(model, value): return model.model_validate_json(value)
+
+class Store:
+    def __init__(self, path: str | None = None):
+        self.path = path or os.getenv("CAREEROS_DB", "data/careeros.db")
+        if self.path != ":memory:": Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        self.init()
+    def connect(self):
+        db=sqlite3.connect(self.path); db.row_factory=sqlite3.Row; db.execute("PRAGMA foreign_keys=ON"); return db
+    def init(self):
+        with self.connect() as d:
+            d.executescript('''CREATE TABLE IF NOT EXISTS profile (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS evidence (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS experiences (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS achievements (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, external_id TEXT UNIQUE, data TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS applications (id TEXT PRIMARY KEY, job_id TEXT NOT NULL UNIQUE REFERENCES jobs(id) ON DELETE CASCADE, data TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS outreach (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS suppression (email TEXT PRIMARY KEY, reason TEXT NOT NULL, created_at TEXT NOT NULL);''')
+            if not d.execute("SELECT 1 FROM profile WHERE id=1").fetchone(): d.execute("INSERT INTO profile VALUES(1,?)",(dump(CandidateProfile()),))
+    def profile(self):
+        with self.connect() as d: return load(CandidateProfile,d.execute("SELECT data FROM profile WHERE id=1").fetchone()[0])
+    def save_profile(self, p):
+        p.updated_at=datetime.now(timezone.utc)
+        with self.connect() as d: d.execute("UPDATE profile SET data=? WHERE id=1",(dump(p),))
+        return p
+    def put(self, table, model, value):
+        with self.connect() as d: d.execute(f"INSERT INTO {table}(id,data) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data",(value.id,dump(value)))
+        return value
+    def get_all(self, table, model):
+        with self.connect() as d: rows=d.execute(f"SELECT data FROM {table}").fetchall()
+        return [load(model,r[0]) for r in rows]
+    def get(self, table, model, id):
+        with self.connect() as d: row=d.execute(f"SELECT data FROM {table} WHERE id=?",(id,)).fetchone()
+        return load(model,row[0]) if row else None
+    def add_job(self, job):
+        try:
+            with self.connect() as d: d.execute("INSERT INTO jobs VALUES(?,?,?)",(job.id,job.external_id,dump(job)))
+            return job
+        except sqlite3.IntegrityError:
+            with self.connect() as d: row=d.execute("SELECT data FROM jobs WHERE external_id=?",(job.external_id,)).fetchone()
+            return load(Job,row[0]) if row else next((j for j in self.jobs() if j.url==job.url and j.title==job.title and j.company==job.company), job)
+    def jobs(self): return self.get_all("jobs",Job)
+    def add_application(self,a):
+        with self.connect() as d: d.execute("INSERT INTO applications VALUES(?,?,?) ON CONFLICT(job_id) DO UPDATE SET data=excluded.data",(a.id,a.job_id,dump(a)))
+        return a
+    def applications(self): return self.get_all("applications",Application)
+    def add_outreach(self,o): return self.put("outreach",OutreachDraft,o)
+    def outreach(self): return self.get_all("outreach",OutreachDraft)
+    def suppress(self,email,reason="user request"):
+        with self.connect() as d: d.execute("INSERT OR REPLACE INTO suppression VALUES(?,?,?)",(email.lower(),reason,datetime.now(timezone.utc).isoformat()))
+    def is_suppressed(self,email):
+        with self.connect() as d: return bool(d.execute("SELECT 1 FROM suppression WHERE email=?",(email.lower(),)).fetchone())
+    def seed(self):
+        if self.get_all("achievements",Achievement): return
+        ev=[Evidence(id=uid(),title="Candidate supplied project context",excerpt="Initial values are examples inferred from the project brief. Review and verify before using in an application.")]
+        self.put("evidence","Evidence",ev[0])
+        examples=[
+          ("NURBS-BEM surrogate modelling","Built surrogate modelling workflows for electromagnetic simulation using numerical methods and PyTorch.",["Python","PyTorch","surrogate modelling","numerical methods","simulation"],["NURBS-BEM"]),
+          ("AirfRANS research","Explored graph and point-based neural methods for fluid simulation datasets.",["Python","PyTorch","scientific machine learning","CFD","graph neural networks"],["AirfRANS"]),
+          ("Aerospace engineering","Applied engineering analysis and simulation in an aerospace industry setting.",["aerospace","simulation","engineering analysis"],["ALTEN","Rolls-Royce"]),
+          ("Surrogate model research","Compared machine learning approaches for accelerating engineering analysis.",["machine learning","surrogate modelling","model evaluation"],["SMAC"])]
+        for title,statement,skills,metrics in examples:
+            exp=Experience(id=uid(),title=title,organization="Candidate project (review details)",kind=ExperienceType.PROJECT,description="Seeded from the supplied brief; confirm dates, role, results and evidence.",skills=skills)
+            ach=Achievement(id=uid(),experience_id=exp.id,statement=statement,skills=skills,metrics=metrics,evidence_ids=[ev[0].id],verified=False)
+            exp.achievement_ids=[ach.id]; self.put("experiences","Experience",exp); self.put("achievements","Achievement",ach)
+        return self.profile()
