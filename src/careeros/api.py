@@ -17,6 +17,7 @@ import httpx
 from .models import *
 from .store import Store, uid
 from .services import job_analysis, save_job, tailor, outreach_draft, outreach_metrics, resume_pdf, resume_docx, extract_resume_text
+from .orchestrator import run_application_workflow
 from .collectors import greenhouse, lever, github_readme
 
 store=Store()
@@ -268,3 +269,9 @@ async def ingest_github_repository(item: GitHubRepositoryInput):
     record=Evidence(id=prior.id if prior else uid(),title=f"GitHub README: {item.owner}/{item.repository}",kind=EvidenceType.GITHUB,url=source,excerpt=result["text"][:20000],verified=False)
     store.put("evidence","Evidence",record)
     return {"evidence":record,"characters_imported":len(result["text"]),"message":"Repository README saved as unverified evidence. Review the source and create specific achievements manually."}
+
+
+@app.post("/api/workflows/application")
+def application_workflow(job: JobInput):
+    try: return run_application_workflow(store,job)
+    except RuntimeError as exc: raise HTTPException(503,str(exc))
