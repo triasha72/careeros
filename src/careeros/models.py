@@ -142,3 +142,7 @@ class CompanyResearchNote(BaseModel):
     source_url: str = Field(min_length=8, max_length=2_000)
     source_kind: str = "company_site"
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class GitHubRepositoryInput(BaseModel):
+    owner: str = Field(min_length=1, max_length=100, pattern=r"^[A-Za-z0-9-]+$")
+    repository: str = Field(min_length=1, max_length=100, pattern=r"^[A-Za-z0-9_.-]+$")
