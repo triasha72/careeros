@@ -51,12 +51,13 @@ The daily workflow is only partly automated today. CareerOS does not search Link
 
 ## Stage 1: Make a dependable private installation
 
-- [ ] Start from a clean clone using the documented Docker command.
+- [x] Start from a clean clone using the documented Docker command.
 - [ ] Confirm both Compose health checks pass and the dashboard can read and update an application through the API.
 - [ ] Restart the containers and confirm saved applications and source notes remain present.
 - [ ] Make a backup, restore it into a clean volume, and confirm the restored records.
 - [ ] Document the tested backup location and retention routine for the machine owner.
-- [ ] Add CI checks for Compose configuration and Streamlit app startup.
+- [x] Add CI checks for Compose configuration and Streamlit app startup.
+- [x] Add an isolated regression test that reopens the SQLite store and restores a copied backup database.
 
 **Done when:** install, restart, and restore all work from the guide without manual code edits.
 

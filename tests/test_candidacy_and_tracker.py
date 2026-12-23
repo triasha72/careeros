@@ -1,4 +1,5 @@
 from datetime import date, datetime, timezone
+import shutil
 
 from fastapi.testclient import TestClient
 
@@ -204,3 +205,46 @@ def test_streamlit_research_helpers():
     links = role_research_links("Example", "ML Engineer")
     assert {"Reddit", "Indeed", "Glassdoor", "Similar public profiles"} <= set(links)
     assert all(url.startswith("https://www.google.com/search?q=") for url in links.values())
+
+
+def test_application_and_research_data_survive_restart_and_backup_restore(tmp_path):
+    db_path = tmp_path / "career.db"
+    store = Store(str(db_path))
+    job = save_job(
+        store,
+        JobInput(
+            title="Scientific ML Engineer",
+            company="Example",
+            description="Python and scientific machine learning experience required.",
+        ),
+    )
+    application = Application(
+        id="persisted-application",
+        job_id=job.id,
+        status=ApplicationStatus.TECHNICAL_INTERVIEW,
+        notes="Interview scheduled",
+    )
+    store.add_application(application)
+    store.put(
+        "company_research",
+        "CompanyResearchNote",
+        CompanyResearchNote(
+            id="persisted-research",
+            company="Example",
+            topic="Role scope",
+            findings="The role focuses on scientific machine learning.",
+            source_url="https://example.com/role",
+            category=ResearchCategory.ROLE_REQUIREMENTS,
+            checked_at=date(2026, 12, 23),
+        ),
+    )
+
+    restarted = Store(str(db_path))
+    assert restarted.applications()[0].notes == "Interview scheduled"
+    assert restarted.research_notes()[0].topic == "Role scope"
+
+    backup_path = tmp_path / "backup.db"
+    shutil.copy2(db_path, backup_path)
+    restored = Store(str(backup_path))
+    assert restored.applications()[0].id == "persisted-application"
+    assert restored.research_notes()[0].id == "persisted-research"

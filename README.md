@@ -86,6 +86,12 @@ Candidate and outreach data remain local by default. Do not add private contact 
 pytest
 ```
 
+CI also validates the Docker Compose file and starts the Streamlit server long enough to check its health endpoint. Run the Compose check locally with a disposable token:
+
+```bash
+CAREEROS_API_TOKEN=ci-only-token docker compose config --quiet
+```
+
 ## Ranking comparison and data review
 
 Candidate source records can be reviewed in the profile panel. Reviews record the candidate and time. Reviewing a source does not automatically verify achievements; add and confirm those separately. Saved roles can be ranked by keyword overlap, TF-IDF, or optional semantic similarity. To compare methods, label saved job IDs with relevance 0–3 and call `POST /api/evaluation/ranking` with `{"relevance":{"JOB_ID":3},"k":5}`. Labels and job IDs stay in your local database; the endpoint returns Precision@K, Recall@K and NDCG@K for the available methods. Download a full local data backup from the job board panel or `GET /api/backup`.
