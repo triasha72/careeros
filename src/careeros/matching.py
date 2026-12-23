@@ -1,6 +1,7 @@
 """Explainable candidate/job retrieval with keyword and TF-IDF baselines."""
 import math
 import re
+from functools import lru_cache
 from collections import Counter
 from .models import Achievement
 
@@ -13,8 +14,30 @@ def tokenize(text: str) -> list[str]:
 def _achievement_text(a: Achievement) -> str:
     return " ".join([a.statement,*a.skills,*a.metrics])
 
+@lru_cache(maxsize=2)
+def _semantic_model(name):
+    try:
+        from sentence_transformers import SentenceTransformer
+    except ImportError as exc:
+        raise RuntimeError("Semantic matching is optional. Install it with: pip install -e '.[semantic]'") from exc
+    return SentenceTransformer(name,device="cpu")
+
+@lru_cache(maxsize=4)
+def _semantic_corpus(model_name: str, texts: tuple[str,...]):
+    model=_semantic_model(model_name)
+    return model.encode(list(texts),normalize_embeddings=True,convert_to_numpy=True,show_progress_bar=False)
+
 def score_achievements(description: str, achievements: list[Achievement], method="tfidf"):
-    if method not in {"tfidf","keyword"}: raise ValueError("method must be tfidf or keyword")
+    if method not in {"tfidf","keyword","semantic"}: raise ValueError("method must be keyword, tfidf or semantic")
+    if method=="semantic":
+        import os
+        model_name=os.getenv("CAREEROS_EMBEDDING_MODEL","sentence-transformers/all-MiniLM-L6-v2")
+        texts=tuple(_achievement_text(a) for a in achievements)
+        if not texts: return {}
+        model=_semantic_model(model_name)
+        query=model.encode([description],normalize_embeddings=True,convert_to_numpy=True,show_progress_bar=False)[0]
+        matrix=_semantic_corpus(model_name,texts)
+        return {a.id:float(score) for a,score in zip(achievements,matrix @ query)}
     query=Counter(tokenize(description)); docs=[Counter(tokenize(_achievement_text(a))) for a in achievements]
     df=Counter(token for doc in docs for token in doc); n=max(1,len(docs)); scores={}
     for a,doc in zip(achievements,docs):
@@ -39,8 +62,8 @@ def rank_achievements(description: str, achievements: list[Achievement], method=
 def retrieve(description: str, achievements: list[Achievement], limit=8):
     return rank_achievements(description,achievements,"tfidf",limit)
 
-def analyze(title,company,description,achievements,job_id=None):
-    q=set(tokenize(title+" "+description)); evidence=retrieve(title+" "+description,achievements)
+def analyze(title,company,description,achievements,job_id=None,method="tfidf"):
+    q=set(tokenize(title+" "+description)); evidence=rank_achievements(title+" "+description,achievements,method)
     skill_pool={s.lower():s for a in achievements for s in a.skills}
     matched=[v for k,v in skill_pool.items() if set(tokenize(k))<=q]
     common=["Kubernetes","AWS","GCP","MLOps","CUDA","distributed training","LLM evaluation","SQL","Docker","production deployment","Spark","TensorFlow","JAX"]
