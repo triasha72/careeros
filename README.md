@@ -94,6 +94,11 @@ To refresh configured public boards automatically each day while the app process
 
 CareerOS is still a single-user local application. Public deployment needs managed storage and backups, HTTPS and reverse proxy hardening, a stronger authentication system, and operational monitoring. Matching can use keyword overlap, TF-IDF or optional local Sentence Transformers retrieval; its report is an aid to review, not an employment decision. Board refresh supports Greenhouse and Lever only. Research notes are user supplied; the app does not discover people or send outreach. Daily email delivery, contact discovery, polished resume templates, Ashby, and an LLM provider are not included.
 
+
+## Private deployment
+
+The Docker Compose setup starts both the API and Streamlit dashboard on localhost, with SQLite stored in a persistent volume. Follow [the private deployment and recovery guide](docs/deployment.md) for startup, health checks, backup, restore, and update steps. This setup is for one trusted user on a machine you control; it is not ready for direct public exposure or multiple users.
+
 ## Local Docker run
 
 Copy `.env.example` to `.env`, replace the access token with a long random value, then run `docker compose up --build`. The container listens only on localhost port 8000 by default and stores data in a persistent Docker volume. A public GitHub token can be set in `.env` to raise the README API rate limit; only read access is needed. Keep backups outside the machine as well. Do not expose this single-user service directly to the public internet.
