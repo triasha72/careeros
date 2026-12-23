@@ -35,4 +35,4 @@ The endpoint compares keyword, TF-IDF, hybrid keyword/TF-IDF, and optional seman
 
 Keep the raw labels private unless they contain no personal data. Record the sample size, collection date, role mix, label method, model availability, and all three metrics. With fewer than 30 varied roles, describe results as an initial check, not validation. Do not tune and report on the same roles without calling out that limitation. Review false positives and false negatives manually before changing weights.
 
-`evaluation-template.csv` is a blank starting sheet. The repository does not include invented labels or claim measured performance. Add real reviewed examples before publishing results.
+`evaluation-template.csv` is a blank starting sheet. `evaluation-seed.csv` contains one positive example labeled by the candidate. Its posting reference is the NVIDIA requisition number, not a CareerOS database ID; after saving the role in CareerOS, use the generated job ID when calling the evaluation endpoint. The supplied text did not include a posting URL or capture date, so those fields are blank. One example is not enough to measure performance or claim validation.
