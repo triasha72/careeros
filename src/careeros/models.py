@@ -49,6 +49,8 @@ class Evidence(BaseModel):
     url: str | None = None
     excerpt: str = ""
     verified: bool = False
+    verified_by: str | None = None
+    verified_at: datetime | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class Achievement(BaseModel):
@@ -59,6 +61,8 @@ class Achievement(BaseModel):
     metrics: list[str] = Field(default_factory=list)
     evidence_ids: list[str] = Field(default_factory=list)
     verified: bool = False
+    verified_by: str | None = None
+    verified_at: datetime | None = None
 
 class Experience(BaseModel):
     id: str
@@ -121,3 +125,20 @@ class JobAnalysis(BaseModel):
     contribution: list[str]
     recommendation: str
     score_method: str = "Transparent weighted keyword and evidence match"
+
+class EvidenceReview(BaseModel):
+    verified: bool
+
+class RelevanceLabels(BaseModel):
+    relevance: dict[str, int] = Field(min_length=1)
+    k: int = Field(default=5, ge=1, le=100)
+
+class CompanyResearchNote(BaseModel):
+    id: str
+    company: str = Field(min_length=1, max_length=300)
+    role: str = ""
+    topic: str = Field(min_length=2, max_length=300)
+    findings: str = Field(min_length=10, max_length=20_000)
+    source_url: str = Field(min_length=8, max_length=2_000)
+    source_kind: str = "company_site"
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
