@@ -23,9 +23,9 @@ Install Docker Desktop or Docker Engine with the Compose plugin. In the reposito
    docker compose up --build -d
    ```
 
-3. Open the dashboard at http://127.0.0.1:8501. The API health check is at http://127.0.0.1:8000/health. API documentation is at http://127.0.0.1:8000/docs.
+3. Open the dashboard at http://127.0.0.1:8501. The API health check is at http://127.0.0.1:18000/health. API documentation is at http://127.0.0.1:18000/docs.
 
-The Streamlit service talks to the API over the private Compose network. Both services use the same token. The API remains the only process that writes to the SQLite database.
+The host API port is 18000 to avoid a common conflict with services already using port 8000. Inside the Compose network, the dashboard reaches the API at `http://careeros:8000`. Both services use the same token. The API remains the only process that writes to the SQLite database.
 
 ## Check service health and logs
 
