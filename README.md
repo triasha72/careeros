@@ -109,7 +109,7 @@ CareerOS is still a single-user local application. Public deployment needs manag
 
 ## Private deployment
 
-The Docker Compose setup starts both the API and Streamlit dashboard on localhost, with SQLite stored in a persistent volume. Open the dashboard at http://127.0.0.1:8501; the host API port is 18000. Follow [the private deployment and recovery guide](docs/deployment.md) for startup, health checks, backup, restore, and update steps. This setup is for one trusted user on a machine you control; it is not ready for direct public exposure or multiple users.
+The Docker Compose setup starts both the API and Streamlit dashboard on localhost, with SQLite stored in a persistent volume. Open the dashboard at http://127.0.0.1:8501; the host API port is 18000. The private install, tracker update, container restart, and backup restore were checked with synthetic data on 2026-12-23. Follow [the private deployment and recovery guide](docs/deployment.md) for startup, health checks, backup, restore, and update steps. This setup is for one trusted user on a machine you control; it is not ready for direct public exposure or multiple users.
 
 ## Roadmap
 

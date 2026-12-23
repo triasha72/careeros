@@ -52,14 +52,14 @@ The daily workflow is only partly automated today. CareerOS does not search Link
 ## Stage 1: Make a dependable private installation
 
 - [x] Start from a clean clone using the documented Docker command.
-- [ ] Confirm both Compose health checks pass and the dashboard can read and update an application through the API.
-- [ ] Restart the containers and confirm saved applications and source notes remain present.
-- [ ] Make a backup, restore it into a clean volume, and confirm the restored records.
-- [ ] Document the tested backup location and retention routine for the machine owner.
+- [x] Confirm both Compose health checks pass and the dashboard can read and update an application through the API.
+- [x] Restart the containers and confirm saved applications and source notes remain present.
+- [x] Make a backup, restore it into a clean volume, and confirm the restored records.
+- [x] Document the tested temporary backup location and a safe retention recommendation in [deployment.md](deployment.md). A permanent destination remains a per-machine setup choice.
 - [x] Add CI checks for Compose configuration and Streamlit app startup.
 - [x] Add an isolated regression test that reopens the SQLite store and restores a copied backup database.
 
-**Done when:** install, restart, and restore all work from the guide without manual code edits.
+**Done:** a clean install, tracker update, container restart, backup, and clean-volume restore were checked on 2026-12-23 using synthetic data in separate temporary Docker volumes. No records in the normal CareerOS volume were changed.
 
 ## Stage 2: Protect personal information before remote hosting
 

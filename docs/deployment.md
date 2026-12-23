@@ -63,6 +63,10 @@ docker compose start careeros dashboard
 
 Compose may prefix the volume with the project name. Check the actual name with `docker volume ls` and replace `careeros_careeros-data` if needed. Store a copy somewhere separate from the machine running CareerOS. The archive contains personal data; protect it and limit access.
 
+The procedure was checked on 2026-12-23 using synthetic data in a separate Docker volume. The temporary archive was written to `/private/tmp/careeros-stage1-smoke-20261223.tar.gz`, restored into a newly created volume, and removed after the records were verified. This temporary path is only a test location and is not suitable for routine backups.
+
+For real data, run the command from a private backup folder outside the repository and database volume, preferably on encrypted storage separate from the app host. A simple starting routine is one backup each day and keeping the 30 most recent archives. This repository does not schedule backups or delete old archives; choose a durable destination and adjust retention to your storage and recovery needs before relying on it.
+
 CareerOS also offers `GET /api/backup`, which exports records as JSON. With production mode enabled, send the token in the `X-CareerOS-Token` header. This is useful for inspecting or moving records, but the Docker volume archive is the complete SQLite backup.
 
 ## Restore a volume backup
