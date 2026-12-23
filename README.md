@@ -24,7 +24,7 @@ CareerOS is a career workspace for evidence-backed job matching, application tra
 - Browser dashboard and optional Streamlit dashboard backed by the same REST API and local SQLite store.
 - Role-research links for Reddit, Indeed, Glassdoor, Blind/Fishbowl, public professional profiles, and official company materials. Research is recorded as user-reviewed, source-linked notes; the app does not claim to browse or verify those sources automatically.
 
-Keyword, TF-IDF, and hybrid ranking work without model keys. Optional semantic matching uses a local Sentence Transformers model after installation and downloads its model weights on first use. Model-backed workflows remain replaceable; no hosted model API is required. LinkedIn is not scraped. Public ATS boards are used where available. Compare ranking methods against manually reviewed labels using [the evaluation guide and blank template](docs/matching-evaluation.md). Use the [candidate relevance review sheet](docs/candidate-relevance-review.md) to label roles consistently.
+Keyword, TF-IDF, and hybrid ranking work without model keys. Optional semantic matching uses a local Sentence Transformers model after installation and downloads its model weights on first use. Model-backed workflows remain replaceable; no hosted model API is required. LinkedIn is not scraped. Public ATS boards are used where available. Compare ranking methods against manually reviewed labels using [the evaluation guide and blank template](docs/matching-evaluation.md). Use the [candidate relevance review sheet](docs/candidate-relevance-review.md) to label roles consistently. Your decimal self-ratings are recorded separately in [candidate role ratings](docs/candidate-role-ratings.md).
 
 ## Quick start
 
