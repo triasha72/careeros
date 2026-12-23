@@ -6,7 +6,7 @@ CareerOS is a career workspace for evidence-backed job matching, application tra
 
 - Candidate profile, experience, achievement and evidence records stored in SQLite, including public GitHub README ingestion.
 - Text search and a transparent hybrid job-fit score based on matching skills and evidence.
-- Job analysis with strengths, gaps, contribution ideas and evidence links, plus a four-step workflow trace and claim-source checks.
+- Job analysis with strengths, gaps, contribution ideas and evidence links, plus a LangGraph-controlled four-step workflow and claim-source checks.
 - PDF, DOCX and TXT resume ingestion as unverified source material.
 - Tailored PDF and DOCX resume exports; all selected claims link to candidate records.
 - Offline ranking metrics: Precision@K, Recall@K and NDCG@K.
@@ -42,6 +42,10 @@ curl -X POST http://127.0.0.1:8000/api/jobs/analyze \
 ```
 
 Resume and public GitHub README upload are available in the candidate profile panel. GitHub ingestion reads only the public repository README through the official REST API; imported content stays unverified until you review it. A `GITHUB_TOKEN` environment variable can raise the API rate limit for public reads and needs only read access. For semantic matching, install `pip install -e ".[semantic]"`; model weights are downloaded on first semantic request. Resume upload is available in the candidate profile panel. Exports are available after entering a job description. PDF and DOCX parsing/export use the optional `docs` dependencies. The `careeros.evaluation` module provides ranking metrics for manually labelled relevance data.
+
+## Controlled application workflow
+
+`POST /api/workflows/application` runs five ordered LangGraph steps: candidate evidence, company notes, fit evaluation, resume drafting and claim checks. The workflow is deterministic and does not call a model provider. It pauses short of any external action; review the output before using it. Its `trace` field explains which step ran and where source material is missing.
 
 ## Project map
 
