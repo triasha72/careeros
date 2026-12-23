@@ -24,7 +24,8 @@ class Store:
             CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, external_id TEXT UNIQUE, data TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS applications (id TEXT PRIMARY KEY, job_id TEXT NOT NULL UNIQUE REFERENCES jobs(id) ON DELETE CASCADE, data TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS outreach (id TEXT PRIMARY KEY, data TEXT NOT NULL);
-            CREATE TABLE IF NOT EXISTS suppression (email TEXT PRIMARY KEY, reason TEXT NOT NULL, created_at TEXT NOT NULL);''')
+            CREATE TABLE IF NOT EXISTS suppression (email TEXT PRIMARY KEY, reason TEXT NOT NULL, created_at TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS company_research (id TEXT PRIMARY KEY, data TEXT NOT NULL);''')
             if not d.execute("SELECT 1 FROM profile WHERE id=1").fetchone(): d.execute("INSERT INTO profile VALUES(1,?)",(dump(CandidateProfile()),))
     def profile(self):
         with self.connect() as d: return load(CandidateProfile,d.execute("SELECT data FROM profile WHERE id=1").fetchone()[0])
@@ -42,12 +43,13 @@ class Store:
         with self.connect() as d: row=d.execute(f"SELECT data FROM {table} WHERE id=?",(id,)).fetchone()
         return load(model,row[0]) if row else None
     def add_job(self, job):
-        try:
-            with self.connect() as d: d.execute("INSERT INTO jobs VALUES(?,?,?)",(job.id,job.external_id,dump(job)))
-            return job
-        except sqlite3.IntegrityError:
-            with self.connect() as d: row=d.execute("SELECT data FROM jobs WHERE external_id=?",(job.external_id,)).fetchone()
-            return load(Job,row[0]) if row else next((j for j in self.jobs() if j.url==job.url and j.title==job.title and j.company==job.company), job)
+        existing=self.jobs()
+        for saved in existing:
+            if job.external_id and saved.external_id==job.external_id: return saved
+            if job.url and saved.url.rstrip("/")==job.url.rstrip("/"): return saved
+            if not job.url and not saved.url and (saved.title.casefold(),saved.company.casefold(),saved.location.casefold())==(job.title.casefold(),job.company.casefold(),job.location.casefold()): return saved
+        with self.connect() as d: d.execute("INSERT INTO jobs VALUES(?,?,?)",(job.id,job.external_id,dump(job)))
+        return job
     def jobs(self): return self.get_all("jobs",Job)
     def add_application(self,a):
         with self.connect() as d: d.execute("INSERT INTO applications VALUES(?,?,?) ON CONFLICT(job_id) DO UPDATE SET data=excluded.data",(a.id,a.job_id,dump(a)))
@@ -55,6 +57,7 @@ class Store:
     def applications(self): return self.get_all("applications",Application)
     def add_outreach(self,o): return self.put("outreach",OutreachDraft,o)
     def outreach(self): return self.get_all("outreach",OutreachDraft)
+    def research_notes(self): return self.get_all("company_research",CompanyResearchNote)
     def suppress(self,email,reason="user request"):
         with self.connect() as d: d.execute("INSERT OR REPLACE INTO suppression VALUES(?,?,?)",(email.lower(),reason,datetime.now(timezone.utc).isoformat()))
     def is_suppressed(self,email):
