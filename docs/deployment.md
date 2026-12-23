@@ -1,0 +1,101 @@
+# Private deployment and data recovery
+
+This setup runs CareerOS as a private, single-user service on a machine you control. It starts the FastAPI service and Streamlit dashboard from one Docker image. SQLite data is kept in a named Docker volume. The ports bind to localhost, so they are not directly reachable from other machines.
+
+This is not a public multi-user deployment. The shared API token is a basic access gate. Do not expose the service directly to the internet or put real candidate data on a public host until proper user authentication, HTTPS termination, access controls, and operational monitoring are in place.
+
+## Start the app
+
+Install Docker Desktop or Docker Engine with the Compose plugin. In the repository root:
+
+1. Copy the sample environment file and replace the token with a unique secret.
+
+   ```bash
+   cp .env.example .env
+   python -c "import secrets; print(secrets.token_urlsafe(48))"
+   ```
+
+   Put the generated value in `.env` as `CAREEROS_API_TOKEN`. Do not commit `.env`.
+
+2. Build and start both services.
+
+   ```bash
+   docker compose up --build -d
+   ```
+
+3. Open the dashboard at http://127.0.0.1:8501. The API health check is at http://127.0.0.1:8000/health. API documentation is at http://127.0.0.1:8000/docs.
+
+The Streamlit service talks to the API over the private Compose network. Both services use the same token. The API remains the only process that writes to the SQLite database.
+
+## Check service health and logs
+
+```bash
+docker compose ps
+docker compose logs --tail=100 careeros dashboard
+```
+
+Both containers have health checks. If a service is unhealthy, inspect its logs before restarting it:
+
+```bash
+docker compose restart careeros dashboard
+```
+
+To stop the services without deleting data:
+
+```bash
+docker compose down
+```
+
+Do not run `docker compose down -v` unless you intend to delete the database volume.
+
+## Back up data
+
+Make backups while the API is stopped so the SQLite file is not changing during the copy. The backup below creates a dated archive in the current directory:
+
+```bash
+docker compose stop careeros dashboard
+docker run --rm \
+  -v careeros_careeros-data:/data:ro \
+  -v "$PWD:/backup" \
+  alpine sh -c 'tar -czf /backup/careeros-data-$(date -u +%Y%m%dT%H%M%SZ).tar.gz -C /data .'
+docker compose start careeros dashboard
+```
+
+Compose may prefix the volume with the project name. Check the actual name with `docker volume ls` and replace `careeros_careeros-data` if needed. Store a copy somewhere separate from the machine running CareerOS. The archive contains personal data; protect it and limit access.
+
+CareerOS also offers `GET /api/backup`, which exports records as JSON. With production mode enabled, send the token in the `X-CareerOS-Token` header. This is useful for inspecting or moving records, but the Docker volume archive is the complete SQLite backup.
+
+## Restore a volume backup
+
+Stop both services, extract the archive into the named volume, then start again:
+
+```bash
+docker compose down
+docker run --rm \
+  -v careeros_careeros-data:/data \
+  -v "$PWD:/backup:ro" \
+  alpine sh -c 'tar -xzf /backup/careeros-data-YYYYMMDDTHHMMSSZ.tar.gz -C /data'
+docker compose up -d
+```
+
+Replace the archive name with the backup you want. Confirm the API health check and inspect a few records in the dashboard. Keep the original archive until the restored data has been checked.
+
+## Update CareerOS
+
+Pull the repository changes, rebuild, and restart:
+
+```bash
+git pull
+docker compose up --build -d
+docker compose ps
+```
+
+Keep a backup before upgrades. The application currently uses SQLite and does not provide a managed database migration or backup service.
+
+## Optional board discovery
+
+Set `CAREEROS_GREENHOUSE_BOARDS` or `CAREEROS_LEVER_BOARDS` in `.env` to comma-separated public board names. The API container runs the daily refresh while it is running. Set the timezone and daily time through `CAREEROS_TIMEZONE`, `CAREEROS_DAILY_HOUR`, and `CAREEROS_DAILY_MINUTE`. Do not use private credentials for public board feeds.
+
+## Before making the service public
+
+A public deployment needs individual user accounts and authorization, HTTPS enforced by a trusted reverse proxy, rate limits, secure secret management, a managed database or carefully operated persistent storage, automated off-host backups with restore drills, and logs/alerts that avoid leaking resume or application data. This repository's shared token and SQLite volume do not provide those controls.
