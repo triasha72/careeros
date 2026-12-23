@@ -17,7 +17,7 @@ import httpx
 from .models import *
 from .store import Store, uid
 from .services import job_analysis, save_job, tailor, outreach_draft, outreach_metrics, resume_pdf, resume_docx, extract_resume_text
-from .collectors import greenhouse, lever
+from .collectors import greenhouse, lever, github_readme
 
 store=Store()
 scheduler=BackgroundScheduler()
@@ -86,12 +86,16 @@ def create_job(j:JobInput): return save_job(store,j)
 @app.get("/api/jobs")
 def jobs(): return store.jobs()
 @app.post("/api/jobs/analyze")
-def analyze_job(j:JobInput): return job_analysis(store,j)
+def analyze_job(j:JobInput, method: str="tfidf"):
+    if method not in {"keyword","tfidf","semantic"}: raise HTTPException(400,"method must be keyword, tfidf or semantic")
+    try: return job_analysis(store,j,method=method)
+    except RuntimeError as exc: raise HTTPException(503,str(exc))
 @app.post("/api/jobs/{job_id}/analyze")
-def analyze_saved(job_id:str):
+def analyze_saved(job_id:str,method: str="tfidf"):
     j=store.get("jobs",Job,job_id)
     if not j: raise HTTPException(404,"Job not found")
-    return job_analysis(store,j,job_id)
+    try: return job_analysis(store,j,job_id,method)
+    except RuntimeError as exc: raise HTTPException(503,str(exc))
 @app.post("/api/jobs/{job_id}/application")
 def application(job_id:str,status:ApplicationStatus=ApplicationStatus.SAVED,notes:str="",follow_up_date:date|None=None):
     if not store.get("jobs",Job,job_id): raise HTTPException(404,"Job not found")
@@ -181,12 +185,14 @@ def export_backup():
 
 @app.get("/api/jobs/rank")
 def rank_saved_jobs(method: str="tfidf"):
-    if method not in {"tfidf","keyword"}: raise HTTPException(400,"method must be tfidf or keyword")
+    if method not in {"tfidf","keyword","semantic"}: raise HTTPException(400,"method must be tfidf, keyword or semantic")
     achievements=store.get_all("achievements",Achievement)
     ranked=[]
     for job in store.jobs():
-        scores=score_achievements(job.title+" "+job.description,achievements,method)
-        evidence=rank_achievements(job.title+" "+job.description,achievements,method,limit=3)
+        try:
+            scores=score_achievements(job.title+" "+job.description,achievements,method)
+            evidence=rank_achievements(job.title+" "+job.description,achievements,method,limit=3)
+        except RuntimeError as exc: raise HTTPException(503,str(exc))
         score=round(100*max(scores.values(),default=0))
         ranked.append({"job":job,"score":score,"evidence":evidence})
     return sorted(ranked,key=lambda x:x["score"],reverse=True)
@@ -196,13 +202,15 @@ def evaluate_rankers(labels: RelevanceLabels):
     by_id={x.id:x for x in store.jobs()}; unknown=set(labels.relevance)-set(by_id)
     if unknown: raise HTTPException(422,"Every relevance label must refer to a saved job ID")
     achievements=store.get_all("achievements",Achievement); output={}
-    for method in ("keyword","tfidf"):
-        scored=[]
-        for id,job in by_id.items():
-            evidence_score=max(score_achievements(job.title+" "+job.description,achievements,method).values(),default=0)
-            scored.append((evidence_score,id))
-        ranked=[id for _,id in sorted(scored,reverse=True)]
-        output[method]=evaluate(ranked,labels.relevance,labels.k)
+    for method in ("keyword","tfidf","semantic"):
+        try:
+            scored=[]
+            for id,job in by_id.items():
+                evidence_score=max(score_achievements(job.title+" "+job.description,achievements,method).values(),default=0)
+                scored.append((evidence_score,id))
+            ranked=[id for _,id in sorted(scored,reverse=True)]
+            output[method]=evaluate(ranked,labels.relevance,labels.k)
+        except RuntimeError as exc: output[method]={"available":False,"detail":str(exc)}
     return {"results":output,"note":"This comparison is meaningful only for the saved jobs you label. Keep a varied labelled set and treat small samples as preliminary."}
 
 
@@ -245,3 +253,18 @@ def skill_gaps():
         if frequency and term.casefold() not in known:
             gaps.append({"skill":term,"roles_mentioning":frequency,"project_idea":f"Build a small, measurable project that demonstrates {term} on an engineering dataset and record the result as evidence."})
     return {"saved_roles":len(jobs),"gaps":sorted(gaps,key=lambda row:row["roles_mentioning"],reverse=True)[:15],"note":"Gap counts reflect saved job descriptions, not a complete market survey. Add a skill to a verified achievement only after you have demonstrated it."}
+
+
+@app.post("/api/github/ingest")
+async def ingest_github_repository(item: GitHubRepositoryInput):
+    try: result=await github_readme(item.owner,item.repository)
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code==404: raise HTTPException(404,"Repository is private, missing, or has no README")
+        if exc.response.status_code==403: raise HTTPException(429,"GitHub public API limit reached. Add GITHUB_TOKEN to the server environment and try later.")
+        raise HTTPException(502,"GitHub did not return the repository README")
+    except (httpx.HTTPError,ValueError) as exc: raise HTTPException(502,str(exc))
+    source=result["url"]
+    prior=next((record for record in store.get_all("evidence",Evidence) if record.url==source),None)
+    record=Evidence(id=prior.id if prior else uid(),title=f"GitHub README: {item.owner}/{item.repository}",kind=EvidenceType.GITHUB,url=source,excerpt=result["text"][:20000],verified=False)
+    store.put("evidence","Evidence",record)
+    return {"evidence":record,"characters_imported":len(result["text"]),"message":"Repository README saved as unverified evidence. Review the source and create specific achievements manually."}
