@@ -1,0 +1,123 @@
+from datetime import date, datetime, timezone
+from enum import StrEnum
+from pydantic import BaseModel, Field, HttpUrl
+
+class EvidenceType(StrEnum):
+    RESUME = "resume"
+    GITHUB = "github"
+    PROJECT_REPORT = "project_report"
+    RESEARCH_PAPER = "research_paper"
+    USER_CONFIRMED = "user_confirmed"
+    OTHER = "other"
+
+class ExperienceType(StrEnum):
+    EMPLOYMENT = "employment"
+    RESEARCH = "research"
+    PROJECT = "project"
+    EDUCATION = "education"
+
+class ApplicationStatus(StrEnum):
+    SAVED = "saved"
+    APPLIED = "applied"
+    SCREENING = "screening"
+    INTERVIEW = "interview"
+    OFFER = "offer"
+    REJECTED = "rejected"
+    WITHDRAWN = "withdrawn"
+
+class OutreachStatus(StrEnum):
+    DRAFT = "draft"
+    APPROVED = "approved"
+    SENT = "sent"
+    REPLIED = "replied"
+    FOLLOW_UP = "follow_up"
+    CLOSED = "closed"
+
+class CandidateProfile(BaseModel):
+    name: str = "CareerOS Candidate"
+    headline: str = "Applied ML and Scientific ML Engineer"
+    summary: str = "Aerospace engineer building machine learning and scientific computing systems."
+    skills: list[str] = Field(default_factory=lambda: ["Python", "PyTorch", "machine learning", "scientific computing", "simulation", "numerical methods"])
+    target_roles: list[str] = Field(default_factory=lambda: ["Applied ML Engineer", "Scientific ML Engineer"])
+    locations: list[str] = Field(default_factory=list)
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class Evidence(BaseModel):
+    id: str
+    title: str
+    kind: EvidenceType = EvidenceType.USER_CONFIRMED
+    url: str | None = None
+    excerpt: str = ""
+    verified: bool = False
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class Achievement(BaseModel):
+    id: str
+    experience_id: str | None = None
+    statement: str
+    skills: list[str] = Field(default_factory=list)
+    metrics: list[str] = Field(default_factory=list)
+    evidence_ids: list[str] = Field(default_factory=list)
+    verified: bool = False
+
+class Experience(BaseModel):
+    id: str
+    title: str
+    organization: str
+    kind: ExperienceType = ExperienceType.PROJECT
+    start_date: date | None = None
+    end_date: date | None = None
+    description: str = ""
+    skills: list[str] = Field(default_factory=list)
+    achievement_ids: list[str] = Field(default_factory=list)
+
+class JobInput(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    company: str = Field(min_length=1, max_length=300)
+    description: str = Field(min_length=20, max_length=100_000)
+    location: str = ""
+    url: str = ""
+    source: str = "manual"
+    posted_at: date | None = None
+
+class Job(JobInput):
+    id: str
+    external_id: str | None = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class Application(BaseModel):
+    id: str
+    job_id: str
+    status: ApplicationStatus = ApplicationStatus.SAVED
+    notes: str = ""
+    follow_up_date: date | None = None
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class OutreachDraft(BaseModel):
+    id: str
+    company: str
+    recipient_name: str = ""
+    recipient_role: str = ""
+    source_url: str = ""
+    why_relevant: str
+    subject: str
+    body: str
+    status: OutreachStatus = OutreachStatus.DRAFT
+    outcome: str = ""
+    sent_at: datetime | None = None
+    follow_up_date: date | None = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class JobAnalysis(BaseModel):
+    job_id: str | None = None
+    title: str
+    company: str
+    fit_score: int = Field(ge=0, le=100)
+    matched_skills: list[str]
+    missing_skills: list[str]
+    evidence: list[Achievement]
+    strengths: list[str]
+    gaps: list[str]
+    contribution: list[str]
+    recommendation: str
+    score_method: str = "Transparent weighted keyword and evidence match"
