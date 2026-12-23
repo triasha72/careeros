@@ -15,6 +15,7 @@ CareerOS is a career workspace for evidence-backed job matching, application tra
 - Sourced company research notes, outreach drafts and outcomes, suppression list and basic response metrics.
 - Candidate evidence review, achievement approval, workflow trace, skill gap summary and JSON backup.
 - Web dashboard and REST API. Local-first, no model key required.
+- Role-research links for Reddit, Indeed, Glassdoor, Blind/Fishbowl, public professional profiles, and official company materials. Research is recorded as user-reviewed, source-linked notes; the app does not claim to browse or verify those sources automatically.
 
 Keyword and TF-IDF matching work without model keys. Optional semantic matching uses a local Sentence Transformers model after installation and downloads its model weights on first use. Model-backed workflows remain replaceable; no hosted model API is required. LinkedIn is not scraped. Public ATS boards are used where available.
 
@@ -42,6 +43,10 @@ curl -X POST http://127.0.0.1:8000/api/jobs/analyze \
 ```
 
 Resume and public GitHub README upload are available in the candidate profile panel. GitHub ingestion reads only the public repository README through the official REST API; imported content stays unverified until you review it. A `GITHUB_TOKEN` environment variable can raise the API rate limit for public reads and needs only read access. For semantic matching, install `pip install -e ".[semantic]"`; model weights are downloaded on first semantic request. Resume upload is available in the candidate profile panel. Exports are available after entering a job description. PDF and DOCX parsing/export use the optional `docs` dependencies. The `careeros.evaluation` module provides ranking metrics for manually labelled relevance data.
+
+## Candidacy review standard
+
+CareerOS gives a first-pass evidence match, not hiring odds. See [the candidacy review standard](docs/candidacy-review-standard.md) for the required research, evidence checks, realistic apply/skip recommendation, and resume/cover-letter rules. The Job match panel opens targeted public searches for employee feedback, role profiles, and official company material; inspect the pages, note their dates and limits, and save useful findings in Research before making a candidacy judgment. CareerOS does not scrape review sites or verify public profiles automatically.
 
 ## Controlled application workflow
 
