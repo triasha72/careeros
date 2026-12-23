@@ -100,7 +100,7 @@ def analyze_saved(job_id:str,method: str="tfidf"):
 @app.post("/api/jobs/{job_id}/application")
 def application(job_id:str,status:ApplicationStatus=ApplicationStatus.SAVED,notes:str="",follow_up_date:date|None=None):
     if not store.get("jobs",Job,job_id): raise HTTPException(404,"Job not found")
-    return store.add_application(Application(id=uid(),job_id=job_id,status=status,notes=notes,follow_up_date=follow_up_date))
+    return store.add_application(Application(id=uid(),job_id=job_id,status=status,notes=notes,follow_up_date=follow_up_date,stage_history=[ApplicationStageEvent(status=status)]))
 @app.get("/api/applications")
 def applications(): return store.applications()
 
@@ -109,16 +109,67 @@ def update_application(application_id: str, update: ApplicationUpdate):
     item=store.get("applications",Application,application_id)
     if not item: raise HTTPException(404,"Application not found")
     fields=update.model_fields_set
-    if not fields: raise HTTPException(422,"Provide a status, notes, or follow-up date to update")
+    if not fields: raise HTTPException(422,"Provide a status, notes, follow-up date, or interview event")
     if "status" in fields:
         if update.status is None: raise HTTPException(422,"Application status cannot be empty")
-        item.status=update.status
+        if update.status != item.status:
+            item.stage_history.append(ApplicationStageEvent(status=update.status, note=update.notes or ""))
+            item.status=update.status
     if "notes" in fields:
         if update.notes is None: raise HTTPException(422,"Use an empty string to clear application notes")
         item.notes=update.notes
     if "follow_up_date" in fields: item.follow_up_date=update.follow_up_date
+    if "interview_events" in fields:
+        if update.interview_events is None: raise HTTPException(422,"Interview event list cannot be null")
+        known={event.id for event in item.interview_events}
+        item.interview_events.extend(event for event in update.interview_events if event.id not in known)
     item.updated_at=datetime.now(timezone.utc)
     return store.add_application(item)
+
+@app.post("/api/candidacy/review")
+def candidacy_review(request: CandidacyReviewInput):
+    job=request.job
+    analysis=job_analysis(store,job)
+    notes=[note for note in store.research_notes() if note.company.casefold()==job.company.casefold() and (not note.role or note.role.casefold()==job.title.casefold())]
+    coverage={}
+    for category in ResearchCategory:
+        matching=[note for note in notes if note.category==category]
+        coverage[category.value]={
+            "complete":bool(matching),
+            "sources":[{"topic":note.topic,"url":note.source_url,"checked_at":note.checked_at,"findings":note.findings} for note in matching],
+        }
+    missing=[key for key,value in coverage.items() if not value["complete"]]
+    not_met=[gate for gate in request.hard_gates if gate.status==GateStatus.NOT_MET]
+    unresolved=[gate for gate in request.hard_gates if gate.status in {GateStatus.UNKNOWN,GateStatus.PARTLY_MET}]
+    verified_matches=[item for item in analysis.evidence if item.verified]
+    if not_met:
+        decision="do_not_prioritize"
+        reason="At least one required qualification or practical gate is marked not met."
+    elif missing:
+        decision="review_incomplete"
+        reason="Research is missing for one or more required source categories. Do not make a confident apply/skip recommendation yet."
+    elif not request.hard_gates:
+        decision="review_incomplete"
+        reason="List the role's required qualifications and practical gates before making a recommendation."
+    elif unresolved:
+        decision="apply_as_stretch"
+        reason="Some required qualifications or practical gates remain partly met or unknown."
+    elif not verified_matches:
+        decision="apply_as_stretch"
+        reason="No matched achievement is verified in CareerOS yet."
+    else:
+        decision="apply"
+        reason="All listed gates are marked met, the source checklist is complete, and at least one matched achievement is verified. This is not a hiring prediction."
+    return {
+        "decision":decision,
+        "reason":reason,
+        "analysis":analysis,
+        "hard_gates":[gate.model_dump(mode="json") for gate in request.hard_gates],
+        "research_coverage":coverage,
+        "missing_research_categories":missing,
+        "verified_matched_achievements":len(verified_matches),
+        "caveat":"Public reviews and profiles are incomplete and may not represent the full applicant pool or hiring process. Confirm gates from the current official job posting.",
+    }
 @app.post("/api/jobs/collect/{source}/{board}")
 async def collect_jobs(source:str,board:str):
     try:
