@@ -248,3 +248,47 @@ def test_application_and_research_data_survive_restart_and_backup_restore(tmp_pa
     restored = Store(str(backup_path))
     assert restored.applications()[0].id == "persisted-application"
     assert restored.research_notes()[0].id == "persisted-research"
+
+
+def test_personal_data_deletion_requires_exact_confirmation(tmp_path, monkeypatch):
+    store = make_store(tmp_path, monkeypatch)
+    profile = store.profile()
+    profile.name = "Temporary test profile"
+    store.save_profile(profile)
+    job = save_job(
+        store,
+        JobInput(
+            title="Temporary role",
+            company="Example",
+            description="Temporary role for checking the confirmed personal data deletion flow.",
+        ),
+    )
+    store.add_application(Application(id="delete-app", job_id=job.id, notes="Temporary note"))
+    store.put(
+        "company_research",
+        "CompanyResearchNote",
+        CompanyResearchNote(
+            id="delete-research",
+            company="Example",
+            topic="Temporary research",
+            findings="Temporary source notes for testing personal data removal.",
+            source_url="https://example.com/delete-check",
+        ),
+    )
+
+    with TestClient(api_module.app) as client:
+        rejected = client.post("/api/privacy/delete-data", json={"confirmation": "delete"})
+        assert rejected.status_code == 422
+        assert len(store.applications()) == 1
+
+        deleted = client.post(
+            "/api/privacy/delete-data",
+            json={"confirmation": "DELETE ALL CAREEROS DATA"},
+        )
+
+    assert deleted.status_code == 200
+    assert deleted.json()["deleted"] is True
+    assert store.profile().name == "CareerOS Candidate"
+    assert store.jobs() == []
+    assert store.applications() == []
+    assert store.research_notes() == []

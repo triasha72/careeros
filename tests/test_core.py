@@ -52,6 +52,21 @@ def test_resume_upload_keeps_extracted_source_unverified():
     assert response.json()['evidence']['verified'] is False
     assert response.json()['characters_extracted'] > 40
 
+def test_resume_upload_rejects_file_extension_content_mismatch():
+    with TestClient(app) as c:
+        response=c.post('/api/profile/resume',files={'file':('resume.pdf',b'This is not a PDF file but has enough sample text.','application/pdf')})
+    assert response.status_code==422
+
+def test_resume_upload_rejects_invalid_docx_package():
+    with TestClient(app) as c:
+        response=c.post('/api/profile/resume',files={'file':('resume.docx',b'not a zip package','application/vnd.openxmlformats-officedocument.wordprocessingml.document')})
+    assert response.status_code==422
+
+def test_request_body_limit_rejects_large_json_before_parsing():
+    with TestClient(app) as c:
+        response=c.post('/api/jobs',content=b'x'*(1024*1024+1),headers={'content-type':'application/json'})
+    assert response.status_code==413
+
 def test_resume_export_formats():
     payload={'title':'Applied ML Engineer','company':'Example','description':'Python, PyTorch, simulation and model evaluation experience.'}
     with TestClient(app) as c:

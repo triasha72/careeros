@@ -78,7 +78,7 @@ See [the role readiness plan](docs/role-readiness-plan.md) for the evidence alre
 
 ## Privacy and safety
 
-Candidate and outreach data remain local by default. Do not add private contact data without a legitimate source. CareerOS never sends email. Drafts require a human to review and send them. This version is a personal-use foundation, not a multi-user hosted service: use the single-user token only behind HTTPS and a trusted reverse proxy. A managed database, independently stored backups, retention controls and monitoring are still needed for a resilient hosted service.
+Candidate and outreach data remain local by default. Do not add private contact data without a legitimate source. CareerOS never sends email. Drafts require a human to review and send them. This version is a personal-use foundation, not a multi-user hosted service. Before remote use, add individual authentication and per-user data isolation, HTTPS at a trusted reverse proxy, host-managed secrets, off-host encrypted backups, and operational monitoring.
 
 ## Development
 
@@ -96,7 +96,7 @@ CAREEROS_API_TOKEN=ci-only-token docker compose config --quiet
 
 Candidate source records can be reviewed in the profile panel. Reviews record the candidate and time. Reviewing a source does not automatically verify achievements; add and confirm those separately. Saved roles can be ranked by keyword overlap, TF-IDF, or optional semantic similarity. To compare methods, label saved job IDs with relevance 0–3 and call `POST /api/evaluation/ranking` with `{"relevance":{"JOB_ID":3},"k":5}`. Labels and job IDs stay in your local database; the endpoint returns Precision@K, Recall@K and NDCG@K for the available methods. Download a full local data backup from the job board panel or `GET /api/backup`.
 
-For a single-user deployment behind a trusted HTTPS host, set `CAREEROS_ENV=production` and a long random `CAREEROS_API_TOKEN`. Requests under `/api/` then require the token in `X-CareerOS-Token`; the dashboard's Workspace access button stores it in that browser. This is a basic single-user gate, not multi-user authentication or a replacement for a properly secured reverse proxy.
+For a private single-user deployment, set `CAREEROS_ENV=production` and a long random `CAREEROS_API_TOKEN`. Requests under `/api/` then require the token in `X-CareerOS-Token`; the browser dashboard keeps a manually entered token in the current tab's session storage. Streamlit uses the server-configured token. This is a shared-token gate, not individual sign-in or multi-user data isolation. See [the deployment guide](docs/deployment.md) for request and resume size limits, export, confirmed data deletion, backup, and restore instructions.
 
 ## Daily discovery
 

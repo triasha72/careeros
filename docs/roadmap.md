@@ -66,11 +66,11 @@ The daily workflow is only partly automated today. CareerOS does not search Link
 - [ ] Replace the shared token with individual sign-in and per-user data access.
 - [ ] Put the app behind HTTPS and a maintained reverse proxy or identity-aware access layer.
 - [ ] Keep secrets in the host's secret manager and ensure they do not appear in source control or logs.
-- [ ] Define export, deletion, and retention behavior for resumes, application notes, and source records.
-- [ ] Set request limits and confirm error logs do not include resume text, tokens, or application notes.
-- [ ] Review file upload size and content handling at the deployed boundary.
+- [x] Define export and deletion behavior for active records; document that backups and downloaded files need separate retention.
+- [x] Set API request body limits. Review API server and reverse-proxy log settings before remote use.
+- [x] Review resume size and content handling, including file signatures and DOCX expansion bounds.
 
-**Done when:** users only see their own records, all remote traffic uses HTTPS, and documented export/deletion requests work.
+**Progress:** export and deletion controls, request limits, and resume checks are implemented. Individual sign-in, user isolation, HTTPS, and host-managed secrets remain open before remote hosting.
 
 ## Stage 3: Add recovery and operational checks
 

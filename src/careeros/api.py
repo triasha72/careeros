@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 from datetime import timedelta
 from fastapi.responses import HTMLResponse
 import httpx
+import zipfile
 from .models import *
 from .store import Store, uid
 from .services import job_analysis, save_job, tailor, outreach_draft, outreach_metrics, resume_pdf, resume_docx, extract_resume_text
@@ -36,6 +37,43 @@ async def lifespan(app):
     finally:
         if scheduler.running: scheduler.shutdown(wait=False)
 app=FastAPI(title="CareerOS",description="Evidence-backed career intelligence, job matching and application tracking.",version="0.1.0",lifespan=lifespan)
+
+class RequestSizeLimitMiddleware:
+    """Bound request bodies before FastAPI parses JSON or multipart uploads."""
+    def __init__(self, app):
+        self.app=app
+        self.default_limit=1*1024*1024
+        self.resume_limit=8*1024*1024+64*1024
+    async def __call__(self, scope, receive, send):
+        if scope["type"]!="http":
+            await self.app(scope,receive,send)
+            return
+        limit=self.resume_limit if scope.get("path")=="/api/profile/resume" else self.default_limit
+        headers=dict(scope.get("headers",[]))
+        content_length=headers.get(b"content-length")
+        if content_length:
+            try: declared=int(content_length)
+            except ValueError:
+                await JSONResponse({"detail":"Invalid Content-Length header."},status_code=400)(scope,receive,send)
+                return
+            if declared>limit:
+                await JSONResponse({"detail":"Request body is too large."},status_code=413)(scope,receive,send)
+                return
+        received=0
+        responded=False
+        async def limited_receive():
+            nonlocal received, responded
+            message=await receive()
+            if message["type"]=="http.request":
+                received+=len(message.get("body",b""))
+                if received>limit and not responded:
+                    responded=True
+                    await JSONResponse({"detail":"Request body is too large."},status_code=413)(scope,receive,send)
+                    return {"type":"http.disconnect"}
+            return message
+        await self.app(scope,limited_receive,send)
+
+app.add_middleware(RequestSizeLimitMiddleware)
 
 @app.get("/health")
 def health(): return {"status":"ok"}
@@ -217,6 +255,30 @@ def import_text(text:str):
         store.put("evidence","Evidence",ev); created.append(ev)
     return {"created":len(created),"message":"Imported lines are source material only; verify them and create achievements before use."}
 
+def validate_resume_file(data: bytes, kind: str) -> None:
+    if kind=="pdf":
+        if not data.startswith(b"%PDF-"):
+            raise HTTPException(422,"The file extension says PDF, but the contents are not a PDF.")
+        return
+    if kind=="txt":
+        try: data.decode("utf-8-sig")
+        except UnicodeDecodeError as exc: raise HTTPException(422,"Text resumes must use UTF-8 encoding.") from exc
+        return
+    if kind=="docx":
+        try:
+            with zipfile.ZipFile(BytesIO(data)) as archive:
+                files=archive.infolist()
+                names={item.filename for item in files}
+                expanded=sum(item.file_size for item in files)
+                if len(files)>500 or expanded>40*1024*1024:
+                    raise HTTPException(413,"The DOCX file expands beyond the supported size.")
+                if "[Content_Types].xml" not in names or "word/document.xml" not in names:
+                    raise HTTPException(422,"The file extension says DOCX, but the contents are not a Word document.")
+                if any(item.flag_bits & 0x1 for item in files):
+                    raise HTTPException(422,"Password-protected DOCX files are not supported.")
+        except zipfile.BadZipFile as exc:
+            raise HTTPException(422,"The file extension says DOCX, but the contents are not a valid Word document.") from exc
+
 
 @app.post("/api/profile/resume")
 async def upload_resume(file: UploadFile = File(...)):
@@ -225,8 +287,10 @@ async def upload_resume(file: UploadFile = File(...)):
     if not kind: raise HTTPException(415,"Upload a PDF, DOCX or TXT resume.")
     data=await file.read(8*1024*1024+1)
     if len(data)>8*1024*1024: raise HTTPException(413,"Resume files must be 8 MB or smaller.")
+    validate_resume_file(data,kind)
     try: text=extract_resume_text(data,kind)
     except RuntimeError as e: raise HTTPException(503,str(e))
+    except Exception as e: raise HTTPException(422,"The resume file could not be read. Save a valid, text-based PDF, DOCX or UTF-8 TXT file and retry.") from e
     if len(text.strip())<40: raise HTTPException(422,"No readable text found. For a scanned PDF, save a text-based copy first.")
     record=Evidence(id=uid(),title=f"Resume upload: {Path(file.filename).name}",kind=EvidenceType.RESUME,excerpt=text[:20000],verified=False)
     store.put("evidence","Evidence",record)
@@ -256,6 +320,13 @@ def review_evidence(evidence_id: str, review: EvidenceReview):
 @app.get("/api/backup")
 def export_backup():
     return {"profile":store.profile(),"evidence":store.get_all("evidence",Evidence),"experiences":store.get_all("experiences",Experience),"achievements":store.get_all("achievements",Achievement),"jobs":store.jobs(),"applications":store.applications(),"outreach":store.outreach(),"company_research":store.research_notes(),"exported_at":datetime.now(timezone.utc)}
+
+@app.post("/api/privacy/delete-data")
+def delete_personal_data(request: DeletePersonalDataRequest):
+    if not hmac.compare_digest(request.confirmation,"DELETE ALL CAREEROS DATA"):
+        raise HTTPException(422,"Type DELETE ALL CAREEROS DATA exactly to confirm removal.")
+    deleted=store.clear_personal_data()
+    return {"deleted":True,"deleted_records":deleted,"notice":"Also remove old JSON or Docker backups and downloaded resume files if they should no longer be retained."}
 
 @app.get("/api/jobs/rank")
 def rank_saved_jobs(method: str="tfidf"):

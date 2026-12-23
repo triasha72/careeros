@@ -152,6 +152,9 @@ class JobAnalysis(BaseModel):
 class EvidenceReview(BaseModel):
     verified: bool
 
+class DeletePersonalDataRequest(BaseModel):
+    confirmation: str = Field(min_length=1, max_length=64)
+
 class RelevanceLabels(BaseModel):
     relevance: dict[str, int] = Field(min_length=1)
     k: int = Field(default=5, ge=1, le=100)

@@ -62,6 +62,20 @@ class Store:
         with self.connect() as d: d.execute("INSERT OR REPLACE INTO suppression VALUES(?,?,?)",(email.lower(),reason,datetime.now(timezone.utc).isoformat()))
     def is_suppressed(self,email):
         with self.connect() as d: return bool(d.execute("SELECT 1 FROM suppression WHERE email=?",(email.lower(),)).fetchone())
+    def clear_personal_data(self):
+        tables=("applications","outreach","company_research","achievements","experiences","evidence","jobs","suppression")
+        counts={}
+        with self.connect() as d:
+            d.execute("PRAGMA secure_delete=ON")
+            for table in tables:
+                counts[table]=d.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+                d.execute(f"DELETE FROM {table}")
+            counts["profile"]=1
+            d.execute("UPDATE profile SET data=? WHERE id=1",(dump(CandidateProfile()),))
+        with self.connect() as d:
+            d.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            d.execute("VACUUM")
+        return counts
     def seed(self):
         if self.get_all("achievements",Achievement): return
         ev=[Evidence(id=uid(),title="Candidate supplied project context",excerpt="Initial values are examples inferred from the project brief. Review and verify before using in an application.")]

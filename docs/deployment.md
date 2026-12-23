@@ -40,6 +40,8 @@ Both containers have health checks. If a service is unhealthy, inspect its logs 
 docker compose restart careeros dashboard
 ```
 
+The API rejects request bodies over 1 MiB by default. Resume uploads are limited to 8 MiB, with a small allowance for multipart headers. It checks the PDF signature, DOCX package structure and expansion size, and UTF-8 text encoding before parsing. Keep a request-size limit at any reverse proxy too. The application does not intentionally log request bodies; review the proxy and hosting provider's logging settings before handling private data there.
+
 To stop the services without deleting data:
 
 ```bash
@@ -68,6 +70,23 @@ The procedure was checked on 2026-12-23 using synthetic data in a separate Docke
 For real data, run the command from a private backup folder outside the repository and database volume, preferably on encrypted storage separate from the app host. A simple starting routine is one backup each day and keeping the 30 most recent archives. This repository does not schedule backups or delete old archives; choose a durable destination and adjust retention to your storage and recovery needs before relying on it.
 
 CareerOS also offers `GET /api/backup`, which exports records as JSON. With production mode enabled, send the token in the `X-CareerOS-Token` header. This is useful for inspecting or moving records, but the Docker volume archive is the complete SQLite backup.
+
+## Export and delete personal data
+
+Export the current records with `GET /api/backup`. In production mode, include the access token in `X-CareerOS-Token`. Keep the exported file private; it contains profile, resume evidence, application, research, and outreach records.
+
+To remove all records from the active SQLite database, call the endpoint below with the exact confirmation text:
+
+```bash
+curl -X POST http://127.0.0.1:18000/api/privacy/delete-data \
+  -H "X-CareerOS-Token: $CAREEROS_API_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"confirmation":"DELETE ALL CAREEROS DATA"}'
+```
+
+This resets the profile and removes evidence, experiences, achievements, jobs, applications, outreach, company research, and suppression entries from the active database. Export first if you may need the records. This does not delete older JSON exports, Docker volume archives, or resume files downloaded by the browser; remove those separately. There is no automatic retention deletion.
+
+The browser dashboard keeps a manually entered token in session storage for the current tab; closing that tab clears it. Streamlit still uses the server-configured token to call the API. Neither is an individual account system. Use this only as a private single-user service until proper authentication and user-level data separation are implemented.
 
 ## Restore a volume backup
 
