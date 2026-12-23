@@ -13,6 +13,7 @@ CareerOS is a career workspace for evidence-backed job matching, application tra
 - Tailored resume draft generation as structured content, with each bullet linked to source evidence.
 - Job intake from Greenhouse and Lever public board endpoints, URL and source ID deduplication, scheduled discovery and a daily digest.
 - Sourced company research notes, outreach drafts and outcomes, suppression list and basic response metrics.
+- Application pipeline tracker with saved, awaiting-response, HR, screening, interview-round, offer, rejection and withdrawal states, plus notes and follow-up dates.
 - Candidate evidence review, achievement approval, workflow trace, skill gap summary and JSON backup.
 - Web dashboard and REST API. Local-first, no model key required.
 - Role-research links for Reddit, Indeed, Glassdoor, Blind/Fishbowl, public professional profiles, and official company materials. Research is recorded as user-reviewed, source-linked notes; the app does not claim to browse or verify those sources automatically.
@@ -46,7 +47,11 @@ Resume and public GitHub README upload are available in the candidate profile pa
 
 ## Candidacy review standard
 
-CareerOS gives a first-pass evidence match, not hiring odds. See [the candidacy review standard](docs/candidacy-review-standard.md) for the required research, evidence checks, realistic apply/skip recommendation, and resume/cover-letter rules. The Job match panel opens targeted public searches for employee feedback, role profiles, and official company material; inspect the pages, note their dates and limits, and save useful findings in Research before making a candidacy judgment. CareerOS does not scrape review sites or verify public profiles automatically.
+CareerOS gives a first-pass evidence match, not hiring odds. See [the candidacy review standard](docs/candidacy-review-standard.md) for the required research, evidence checks, realistic apply/skip recommendation, and resume/cover-letter rules. The Job match panel opens targeted public searches for employee feedback, role profiles, and official company material; inspect the pages, note their dates and limits, and save useful findings in Research before making a candidacy judgment. CareerOS does not scrape review sites or verify public profiles automatically. The dashboard also tracks applications through status, interview notes, and follow-up dates.
+
+## Application tracker
+
+The dashboard lets you move each saved application through Saved, Applied, Applied — waiting for a response, HR call, recruiter screening, interview, technical interview, final interview, Offer, Rejected, and Withdrawn. Each application keeps notes and a next follow-up date. The tracker is backed by `GET /api/applications` and `PATCH /api/applications/{application_id}`; status changes update the stored record and its timestamp.
 
 ## Controlled application workflow
 
