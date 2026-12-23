@@ -1,2 +1,4 @@
 posting_reference,job_url,captured_at,role_family,seniority,reviewer,relevance_0_to_3,review_note
 JR2030918,,,"Deep Learning Computer Architecture","New College Grad 2027","Candidate",3,"Candidate-labeled good job posting; supplied in chat. Preserve as a historical evaluation example and verify current availability before applying."
+JR2030894,https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite/job/AI-and-Quant-DevTech-Engineer---New-College-Grad-2027_JR2030894/apply,,"AI and Quant DevTech Engineer","New College Grad 2027","Candidate",,"Second NVIDIA role supplied by candidate. Relevance not labeled yet; posting says applications accepted until 2026-12-07."
+JR2012698,,,"Research Scientist, Fundamental Generative AI","New College Grad 2026","Candidate",,"Third NVIDIA role supplied by candidate. Relevance not labeled yet; no posting URL was included. Posting says applications accepted until 2026-11-29."
