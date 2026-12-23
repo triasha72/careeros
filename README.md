@@ -56,6 +56,10 @@ Resume and public GitHub README upload are available in the candidate profile pa
 - `src/careeros/api.py`: HTTP API and dashboard
 - `src/careeros/collectors.py`: public ATS job feeds
 
+## Role readiness
+
+See [the role readiness plan](docs/role-readiness-plan.md) for the evidence already present in the tailored résumé, the gaps that need real work, and a staged plan for McKinsey Physical AI, Neural Concept FDE, and similar engineering ML roles. The plan does not treat résumé claims as verified sources or suggest claiming work that has not been done.
+
 ## Privacy and safety
 
 Candidate and outreach data remain local by default. Do not add private contact data without a legitimate source. CareerOS never sends email. Drafts require a human to review and send them. This version is a personal-use foundation, not a multi-user hosted service: use the single-user token only behind HTTPS and a trusted reverse proxy. A managed database, independently stored backups, retention controls and monitoring are still needed for a resilient hosted service.
@@ -72,16 +76,13 @@ Candidate source records can be reviewed in the profile panel. Reviews record th
 
 For a single-user deployment behind a trusted HTTPS host, set `CAREEROS_ENV=production` and a long random `CAREEROS_API_TOKEN`. Requests under `/api/` then require the token in `X-CareerOS-Token`; the dashboard's Workspace access button stores it in that browser. This is a basic single-user gate, not multi-user authentication or a replacement for a properly secured reverse proxy.
 
-
 ## Daily discovery
 
 To refresh configured public boards automatically each day while the app process is running, set `CAREEROS_GREENHOUSE_BOARDS` and/or `CAREEROS_LEVER_BOARDS` to comma-separated board slugs. The default schedule is 7:00 AM in `America/New_York`; set `CAREEROS_TIMEZONE`, `CAREEROS_DAILY_HOUR` and `CAREEROS_DAILY_MINUTE` to change it. `POST /api/discovery/refresh` refreshes immediately. The daily digest is available at `GET /api/digest`. If the app is stopped, the local scheduler cannot run; production needs an always-on service or an external scheduler.
 
-
 ## Current limits
 
 CareerOS is still a single-user local application. Public deployment needs managed storage and backups, HTTPS and reverse proxy hardening, a stronger authentication system, and operational monitoring. Matching can use keyword overlap, TF-IDF or optional local Sentence Transformers retrieval; its report is an aid to review, not an employment decision. Board refresh supports Greenhouse and Lever only. Research notes are user supplied; the app does not discover people or send outreach. Daily email delivery, contact discovery, polished resume templates, Ashby, and an LLM provider are not included.
-
 
 ## Local Docker run
 
