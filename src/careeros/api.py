@@ -139,7 +139,7 @@ def candidacy_review(request: CandidacyReviewInput):
     notes=[note for note in store.research_notes() if note.company.casefold()==job.company.casefold() and (not note.role or note.role.casefold()==job.title.casefold())]
     coverage={}
     for category in ResearchCategory:
-        matching=[note for note in notes if note.category==category]
+        matching=[note for note in notes if note.category==category and note.checked_at is not None]
         coverage[category.value]={
             "complete":bool(matching),
             "sources":[{"topic":note.topic,"url":note.source_url,"checked_at":note.checked_at,"findings":note.findings} for note in matching],
