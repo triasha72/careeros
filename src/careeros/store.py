@@ -45,11 +45,36 @@ class Store:
     def add_job(self, job):
         existing=self.jobs()
         for saved in existing:
-            if job.external_id and saved.external_id==job.external_id: return saved
-            if job.url and saved.url.rstrip("/")==job.url.rstrip("/"): return saved
-            if not job.url and not saved.url and (saved.title.casefold(),saved.company.casefold(),saved.location.casefold())==(job.title.casefold(),job.company.casefold(),job.location.casefold()): return saved
+            same_external=bool(job.external_id and saved.external_id==job.external_id)
+            same_url=bool(job.url and saved.url and saved.url.rstrip("/")==job.url.rstrip("/"))
+            same_manual=bool(not job.url and not saved.url and (saved.title.casefold(),saved.company.casefold(),saved.location.casefold())==(job.title.casefold(),job.company.casefold(),job.location.casefold()))
+            if same_external or same_url or same_manual:
+                if same_external:
+                    job.id=saved.id; job.created_at=saved.created_at
+                    saved=job
+                saved.last_seen_at=datetime.now(timezone.utc); saved.is_open=True; saved.closed_at=None
+                with self.connect() as d: d.execute("UPDATE jobs SET data=? WHERE id=?",(dump(saved),saved.id))
+                return saved
+        job.last_seen_at=datetime.now(timezone.utc)
         with self.connect() as d: d.execute("INSERT INTO jobs VALUES(?,?,?)",(job.id,job.external_id,dump(job)))
         return job
+    def sync_board(self, source, board, jobs):
+        """Save a complete public board snapshot and mark missing listings closed."""
+        prefix=f"{source}:{board}:"; seen=set(); saved=0
+        for job,external_id in jobs:
+            record=self.add_job(Job(id=uid(),external_id=external_id,**job.model_dump()))
+            if record.external_id and record.external_id.startswith(prefix): seen.add(record.external_id)
+            saved+=1
+        now=datetime.now(timezone.utc)
+        with self.connect() as d:
+            records=[row for row in d.execute("SELECT id,data,external_id FROM jobs WHERE external_id IS NOT NULL").fetchall() if row["external_id"].startswith(prefix)]
+            for row in records:
+                if row["external_id"] in seen: continue
+                record=load(Job,row["data"])
+                if record.is_open:
+                    record.is_open=False; record.closed_at=now
+                    d.execute("UPDATE jobs SET data=? WHERE id=?",(dump(record),row["id"]))
+        return saved
     def jobs(self): return self.get_all("jobs",Job)
     def add_application(self,a):
         with self.connect() as d: d.execute("INSERT INTO applications VALUES(?,?,?) ON CONFLICT(job_id) DO UPDATE SET data=excluded.data",(a.id,a.job_id,dump(a)))

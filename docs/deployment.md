@@ -71,6 +71,12 @@ For real data, run the command from a private backup folder outside the reposito
 
 CareerOS also offers `GET /api/backup`, which exports records as JSON. With production mode enabled, send the token in the `X-CareerOS-Token` header. This is useful for inspecting or moving records, but the Docker volume archive is the complete SQLite backup.
 
+### Encrypted off-host backups
+
+For a configured private installation, `scripts/backup-encrypted.sh` creates a consistent SQLite snapshot while the API remains online, compresses it, encrypts it to an `age` public recipient, and removes encrypted backups older than the configured retention period. Install Docker Compose and `age`, create an `age` key pair, and place the private backup folder on storage separate from the app host. Set `AGE_RECIPIENT`, `CAREEROS_BACKUP_DIR`, and optionally `CAREEROS_BACKUP_RETENTION_DAYS` in the shell, then schedule the script daily with the host scheduler. Store the private age key separately from the encrypted backup. The repository does not know or configure your off-host destination, so the first successful scheduled run and restore remain deployment acceptance checks.
+
+To check an archive, decrypt it with the age private key into a protected temporary directory, decompress the SQLite file, and run `sqlite3 <file> 'PRAGMA integrity_check;'`. For restore, stop both services, keep a copy of the current data, decrypt and decompress the chosen snapshot, then place the database at `/app/data/careeros.db` in the volume before starting CareerOS. Confirm `PRAGMA integrity_check` returns `ok`, check the health endpoints, and inspect representative records before deleting the previous volume copy.
+
 ## Export and delete personal data
 
 Export the current records with `GET /api/backup`. In production mode, include the access token in `X-CareerOS-Token`. Keep the exported file private; it contains profile, resume evidence, application, research, and outreach records.
@@ -117,7 +123,7 @@ Keep a backup before upgrades. The application currently uses SQLite and does no
 
 ## Optional board discovery
 
-Set `CAREEROS_GREENHOUSE_BOARDS` or `CAREEROS_LEVER_BOARDS` in `.env` to comma-separated public board names. The API container runs the daily refresh while it is running. Set the timezone and daily time through `CAREEROS_TIMEZONE`, `CAREEROS_DAILY_HOUR`, and `CAREEROS_DAILY_MINUTE`. Do not use private credentials for public board feeds.
+Set `CAREEROS_GREENHOUSE_BOARDS`, `CAREEROS_LEVER_BOARDS`, or `CAREEROS_ASHBY_BOARDS` in `.env` to comma-separated public board names. The API container runs the daily refresh while it is running. Set the timezone and daily time through `CAREEROS_TIMEZONE`, `CAREEROS_DAILY_HOUR`, and `CAREEROS_DAILY_MINUTE`. CareerOS records first-seen, last-seen, and closed timestamps; a board that fails to refresh does not close its saved listings. `CAREEROS_RESEARCH_MAX_AGE_DAYS` controls when saved company research becomes stale (90 days by default). Do not use private credentials for public board feeds.
 
 ## Before making the service public
 

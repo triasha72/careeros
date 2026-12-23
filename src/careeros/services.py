@@ -18,10 +18,21 @@ def tailor(store:Store,job:JobInput):
     bullets=[]
     for a in selected:
         bullets.append({"text":a.statement,"achievement_id":a.id,"evidence_ids":a.evidence_ids,"verified":a.verified})
-    evidence_ids={item.id for item in store.get_all("evidence",Evidence)}
-    claim_checks=[{"achievement_id":item["achievement_id"],"supported":bool(item["evidence_ids"]) and all(source in evidence_ids for source in item["evidence_ids"]),"verified":item["verified"]} for item in bullets]
-    workflow=[{"step":"Candidate evidence retrieval","status":"complete","detail":f"Selected {len(selected)} achievement records."},{"step":"Fit review","status":"complete","detail":f"Explainable baseline score: {analysis.fit_score}/100."},{"step":"Resume drafting","status":"complete","detail":f"Prepared {len(bullets)} evidence-linked bullets."},{"step":"Claim check","status":"complete" if all(c["supported"] for c in claim_checks) else "needs_review","detail":f"{sum(c['supported'] for c in claim_checks)} of {len(claim_checks)} bullets have source records."}]
-    return {"profile":store.profile(),"job":job,"analysis":analysis,"workflow":workflow,"claim_checks":claim_checks,"resume":{"headline":job.title,"summary":store.profile().summary,"skills":analysis.matched_skills,"experience":bullets,"warning":"Review every detail before use. Seeded candidate records are unverified examples."}}
+    evidence_by_id={item.id:item for item in store.get_all("evidence",Evidence)}
+    claim_checks=[]
+    for item in bullets:
+        sources=[evidence_by_id[source] for source in item["evidence_ids"] if source in evidence_by_id]
+        claim_checks.append({
+            "achievement_id":item["achievement_id"],
+            "claim":item["text"],
+            "supported":bool(item["evidence_ids"]) and len(sources)==len(item["evidence_ids"]),
+            "verified":item["verified"],
+            "sources":[{"id":source.id,"title":source.title,"url":source.url,"kind":source.kind,"recorded_at":source.created_at,"reviewed":source.verified,"reviewed_at":source.verified_at} for source in sources],
+            "review_required":not item["verified"] or not sources or any(not source.verified for source in sources),
+        })
+    ready=bool(claim_checks) and all(c["supported"] and not c["review_required"] for c in claim_checks)
+    workflow=[{"step":"Candidate evidence retrieval","status":"complete","detail":f"Selected {len(selected)} achievement records."},{"step":"Fit review","status":"complete","detail":f"Explainable baseline score: {analysis.fit_score}/100."},{"step":"Resume drafting","status":"complete","detail":f"Prepared {len(bullets)} evidence-linked bullets."},{"step":"Claim check","status":"ready_for_candidate_review" if ready else "needs_review","detail":f"{sum(c['supported'] for c in claim_checks)} of {len(claim_checks)} bullets have source records; review each linked source before use."}]
+    return {"profile":store.profile(),"job":job,"analysis":analysis,"workflow":workflow,"claim_checks":claim_checks,"resume":{"headline":job.title,"summary":store.profile().summary,"skills":analysis.matched_skills,"experience":bullets,"warning":"Review each claim against its linked source before exporting or using this draft. Unsupported claims need evidence; unverified claims need your review."}}
 
 def outreach_draft(profile:CandidateProfile,company:str,recipient_name:str,recipient_role:str,source_url:str,reason:str):
     name=recipient_name.strip() or "there"

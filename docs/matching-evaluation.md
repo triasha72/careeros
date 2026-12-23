@@ -1,0 +1,38 @@
+# Matching evaluation
+
+CareerOS ranking is a first-pass aid. Do not call it accurate until it has been compared with a varied set of roles labelled by a person.
+
+## Collect a small review set
+
+Save at least 30 role postings that cover different job families, seniority levels, companies, and close/non-close matches. Use public postings or synthetic examples; do not put private resume text or contact details in a shared dataset. Keep the posting URL and the date you captured it. Give each role one overall 0–3 relevance label based on the candidate's documented evidence:
+
+| Label | Meaning |
+| --- | --- |
+| 0 | Not relevant to this role |
+| 1 | Weak fit or mostly indirect evidence |
+| 2 | Useful transferable evidence with gaps |
+| 3 | Strong fit backed by direct evidence |
+
+Include several roles with no strong evidence. Label before looking at CareerOS's ranking when practical, and record who reviewed the labels and when.
+
+## Evaluate methods
+
+Save the roles in CareerOS and submit their IDs and labels to `POST /api/evaluation/ranking`:
+
+```json
+{
+  "relevance": {
+    "saved-job-id": 3,
+    "another-saved-job-id": 1
+  },
+  "k": 5
+}
+```
+
+The endpoint compares keyword, TF-IDF, hybrid keyword/TF-IDF, and optional semantic ranking. It returns Precision@K, Recall@K, and NDCG@K. Use NDCG to account for the 0–3 graded labels. Report results by role family as well as overall; a strong average can hide a poor result for scientific or physical AI roles.
+
+## Report limits
+
+Keep the raw labels private unless they contain no personal data. Record the sample size, collection date, role mix, label method, model availability, and all three metrics. With fewer than 30 varied roles, describe results as an initial check, not validation. Do not tune and report on the same roles without calling out that limitation. Review false positives and false negatives manually before changing weights.
+
+`evaluation-template.csv` is a blank starting sheet. The repository does not include invented labels or claim measured performance. Add real reviewed examples before publishing results.

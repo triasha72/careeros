@@ -17,14 +17,14 @@ CareerOS is a career workspace for evidence-backed job matching, application tra
 - Tailored PDF and DOCX resume exports; all selected claims link to candidate records.
 - Offline ranking metrics: Precision@K, Recall@K and NDCG@K.
 - Tailored resume draft generation as structured content, with each bullet linked to source evidence.
-- Job intake from Greenhouse and Lever public board endpoints, URL and source ID deduplication, scheduled discovery and a daily digest.
+- Job intake from Greenhouse, Lever, and Ashby public board endpoints, URL and source ID deduplication, listing seen/closed tracking, scheduled discovery, and a daily digest.
 - Sourced company research notes, outreach drafts and outcomes, suppression list and basic response metrics.
 - Application pipeline tracker with saved, awaiting-response, HR, screening, interview-round, offer, rejection and withdrawal states, plus notes and follow-up dates.
 - Candidate evidence review, achievement approval, workflow trace, skill gap summary and JSON backup.
 - Browser dashboard and optional Streamlit dashboard backed by the same REST API and local SQLite store.
 - Role-research links for Reddit, Indeed, Glassdoor, Blind/Fishbowl, public professional profiles, and official company materials. Research is recorded as user-reviewed, source-linked notes; the app does not claim to browse or verify those sources automatically.
 
-Keyword and TF-IDF matching work without model keys. Optional semantic matching uses a local Sentence Transformers model after installation and downloads its model weights on first use. Model-backed workflows remain replaceable; no hosted model API is required. LinkedIn is not scraped. Public ATS boards are used where available.
+Keyword, TF-IDF, and hybrid ranking work without model keys. Optional semantic matching uses a local Sentence Transformers model after installation and downloads its model weights on first use. Model-backed workflows remain replaceable; no hosted model API is required. LinkedIn is not scraped. Public ATS boards are used where available. Compare ranking methods against manually reviewed labels using [the evaluation guide and blank template](docs/matching-evaluation.md).
 
 ## Quick start
 
@@ -53,7 +53,7 @@ Resume and public GitHub README upload are available in the candidate profile pa
 
 ## Candidacy review standard
 
-CareerOS gives a first-pass evidence match, not hiring odds. See [the candidacy review standard](docs/candidacy-review-standard.md) for the required research, evidence checks, realistic apply/skip recommendation, and resume/cover-letter rules. The Streamlit Candidacy review panel opens targeted public searches for employee feedback, role profiles, and official company material. Save dated notes under the five research categories, then submit the job URL, description, and explicit hard-gate assessments to `POST /api/candidacy/review`. The endpoint reports **Apply**, **Apply as a stretch**, **Do not prioritize**, or **Review incomplete** with source coverage and evidence. CareerOS does not scrape review sites or verify public profiles automatically.
+CareerOS gives a first-pass evidence match, not hiring odds. See [the candidacy review standard](docs/candidacy-review-standard.md) for the required research, evidence checks, realistic apply/skip recommendation, and resume/cover-letter rules. The Streamlit Candidacy review panel opens targeted public searches for employee feedback, role profiles, and official company material. Save dated notes under the five research categories, then submit the job URL, description, and explicit hard-gate assessments to `POST /api/candidacy/review`. The endpoint reports **Apply**, **Apply as a stretch**, **Do not prioritize**, or **Review incomplete** with current source coverage and evidence. Notes older than `CAREEROS_RESEARCH_MAX_AGE_DAYS` (90 days by default) are marked stale. CareerOS does not scrape review sites or verify public profiles automatically.
 
 ## Application tracker
 
@@ -94,17 +94,17 @@ CAREEROS_API_TOKEN=ci-only-token docker compose config --quiet
 
 ## Ranking comparison and data review
 
-Candidate source records can be reviewed in the profile panel. Reviews record the candidate and time. Reviewing a source does not automatically verify achievements; add and confirm those separately. Saved roles can be ranked by keyword overlap, TF-IDF, or optional semantic similarity. To compare methods, label saved job IDs with relevance 0–3 and call `POST /api/evaluation/ranking` with `{"relevance":{"JOB_ID":3},"k":5}`. Labels and job IDs stay in your local database; the endpoint returns Precision@K, Recall@K and NDCG@K for the available methods. Download a full local data backup from the job board panel or `GET /api/backup`.
+Candidate source records can be reviewed in the profile panel. Reviews record the candidate and time. Reviewing a source does not automatically verify achievements; add and confirm those separately. Saved roles can be ranked by keyword overlap, TF-IDF, hybrid, or optional semantic similarity. To compare methods, label saved job IDs with relevance 0–3 and call `POST /api/evaluation/ranking` with `{"relevance":{"JOB_ID":3},"k":5}`. Labels and job IDs stay in your local database; the endpoint returns Precision@K, Recall@K, and NDCG@K plus sample size and label distribution for the available methods. Download a full local data backup from the job board panel or `GET /api/backup`.
 
 For a private single-user deployment, set `CAREEROS_ENV=production` and a long random `CAREEROS_API_TOKEN`. Requests under `/api/` then require the token in `X-CareerOS-Token`; the browser dashboard keeps a manually entered token in the current tab's session storage. Streamlit uses the server-configured token. This is a shared-token gate, not individual sign-in or multi-user data isolation. See [the deployment guide](docs/deployment.md) for request and resume size limits, export, confirmed data deletion, backup, and restore instructions.
 
 ## Daily discovery
 
-To refresh configured public boards automatically each day while the app process is running, set `CAREEROS_GREENHOUSE_BOARDS` and/or `CAREEROS_LEVER_BOARDS` to comma-separated board slugs. The default schedule is 7:00 AM in `America/New_York`; set `CAREEROS_TIMEZONE`, `CAREEROS_DAILY_HOUR` and `CAREEROS_DAILY_MINUTE` to change it. `POST /api/discovery/refresh` refreshes immediately. The daily digest is available at `GET /api/digest`. If the app is stopped, the local scheduler cannot run; production needs an always-on service or an external scheduler.
+To refresh configured public boards automatically each day while the app process is running, set `CAREEROS_GREENHOUSE_BOARDS`, `CAREEROS_LEVER_BOARDS`, and/or `CAREEROS_ASHBY_BOARDS` to comma-separated public board slugs. The [Ashby public posting API](https://developers.ashbyhq.com/docs/public-job-posting-api) is used for listed jobs. The default schedule is 7:00 AM in `America/New_York`; set `CAREEROS_TIMEZONE`, `CAREEROS_DAILY_HOUR` and `CAREEROS_DAILY_MINUTE` to change it. `POST /api/discovery/refresh` refreshes immediately. Listings include first-seen, last-seen, and closed timestamps; a board fetch failure never closes listings. The daily digest is available at `GET /api/digest`. If the app is stopped, the local scheduler cannot run; production needs an always-on service or an external scheduler.
 
 ## Current limits
 
-CareerOS is still a single-user local application. Public deployment needs managed storage and backups, HTTPS and reverse proxy hardening, a stronger authentication system, and operational monitoring. Matching can use keyword overlap, TF-IDF or optional local Sentence Transformers retrieval; its report is an aid to review, not an employment decision. Board refresh supports Greenhouse and Lever only. Research notes are user supplied; the app does not discover people or send outreach. Daily email delivery, contact discovery, polished resume templates, Ashby, and an LLM provider are not included.
+CareerOS is still a single-user local application. Public deployment needs managed storage and backups, HTTPS and reverse proxy hardening, a stronger authentication system, and operational monitoring. Matching can use keyword overlap, TF-IDF or optional local Sentence Transformers retrieval; its report is an aid to review, not an employment decision. Board refresh supports Greenhouse, Lever, and Ashby when configured. Research notes are user supplied; the app does not discover people or send outreach. Daily email delivery, contact discovery, and an LLM provider are not included. See [the roadmap](docs/roadmap.md) for product and reliability gaps still open.
 
 
 ## Private deployment
@@ -114,6 +114,8 @@ The Docker Compose setup starts both the API and Streamlit dashboard on localhos
 ## Roadmap
 
 See the [CareerOS roadmap](docs/roadmap.md) for shipped work, private-install acceptance checks, security and recovery work needed before remote hosting, and longer-term improvements. Complete Stage 1 by installing from a clean clone and verifying restart and restore. Do not expose the service publicly until Stage 2 access and HTTPS requirements are met.
+
+For an operator response guide covering unhealthy services, failed upgrades, and data-volume recovery, see the [operations runbook](docs/operations-runbook.md). Encrypted backup setup and restore steps are in the [deployment guide](docs/deployment.md).
 
 ## Local Docker run
 

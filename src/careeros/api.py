@@ -19,7 +19,7 @@ from .models import *
 from .store import Store, uid
 from .services import job_analysis, save_job, tailor, outreach_draft, outreach_metrics, resume_pdf, resume_docx, extract_resume_text
 from .orchestrator import run_application_workflow
-from .collectors import greenhouse, lever, github_readme
+from .collectors import ashby, greenhouse, lever, github_readme
 
 store=Store()
 scheduler=BackgroundScheduler()
@@ -126,13 +126,14 @@ def create_job(j:JobInput): return save_job(store,j)
 def jobs(): return store.jobs()
 @app.post("/api/jobs/analyze")
 def analyze_job(j:JobInput, method: str="tfidf"):
-    if method not in {"keyword","tfidf","semantic"}: raise HTTPException(400,"method must be keyword, tfidf or semantic")
+    if method not in {"keyword","tfidf","semantic","hybrid"}: raise HTTPException(400,"method must be keyword, tfidf, semantic or hybrid")
     try: return job_analysis(store,j,method=method)
     except RuntimeError as exc: raise HTTPException(503,str(exc))
 @app.post("/api/jobs/{job_id}/analyze")
 def analyze_saved(job_id:str,method: str="tfidf"):
     j=store.get("jobs",Job,job_id)
     if not j: raise HTTPException(404,"Job not found")
+    if method not in {"keyword","tfidf","semantic","hybrid"}: raise HTTPException(400,"method must be keyword, tfidf, semantic or hybrid")
     try: return job_analysis(store,j,job_id,method)
     except RuntimeError as exc: raise HTTPException(503,str(exc))
 @app.post("/api/jobs/{job_id}/application")
@@ -176,16 +177,27 @@ def candidacy_review(request: CandidacyReviewInput):
     analysis=job_analysis(store,job)
     notes=[note for note in store.research_notes() if note.company.casefold()==job.company.casefold() and (not note.role or note.role.casefold()==job.title.casefold())]
     coverage={}
+    today=date.today()
+    try: freshness_days=max(1,min(3650,int(os.getenv("CAREEROS_RESEARCH_MAX_AGE_DAYS","90"))))
+    except ValueError: freshness_days=90
     for category in ResearchCategory:
-        matching=[note for note in notes if note.category==category and note.checked_at is not None]
+        matching=[note for note in notes if note.category==category]
+        dated=[note for note in matching if note.checked_at is not None]
+        current=[note for note in dated if 0<=(today-note.checked_at).days<=freshness_days]
         coverage[category.value]={
-            "complete":bool(matching),
-            "sources":[{"topic":note.topic,"url":note.source_url,"checked_at":note.checked_at,"findings":note.findings} for note in matching],
+            "complete":bool(current),
+            "freshness_limit_days":freshness_days,
+            "stale_sources":sum(1 for note in dated if (today-note.checked_at).days>freshness_days),
+            "undated_sources":len(matching)-len(dated),
+            "future_dated_sources":sum(1 for note in dated if note.checked_at>today),
+            "sources":[{"id":note.id,"topic":note.topic,"url":note.source_url,"source_kind":note.source_kind,"checked_at":note.checked_at,"findings":note.findings,"current":note in current} for note in matching],
         }
     missing=[key for key,value in coverage.items() if not value["complete"]]
     not_met=[gate for gate in request.hard_gates if gate.status==GateStatus.NOT_MET]
     unresolved=[gate for gate in request.hard_gates if gate.status in {GateStatus.UNKNOWN,GateStatus.PARTLY_MET}]
     verified_matches=[item for item in analysis.evidence if item.verified]
+    evidence_by_id={item.id:item for item in store.get_all("evidence",Evidence)}
+    evidence_sources=[{"achievement_id":item.id,"achievement":item.statement,"verified":item.verified,"sources":[{"id":evidence_by_id[source_id].id,"title":evidence_by_id[source_id].title,"url":evidence_by_id[source_id].url,"kind":evidence_by_id[source_id].kind,"recorded_at":evidence_by_id[source_id].created_at,"reviewed":evidence_by_id[source_id].verified,"reviewed_at":evidence_by_id[source_id].verified_at} for source_id in item.evidence_ids if source_id in evidence_by_id]} for item in analysis.evidence]
     if not_met:
         decision="do_not_prioritize"
         reason="At least one required qualification or practical gate is marked not met."
@@ -208,6 +220,7 @@ def candidacy_review(request: CandidacyReviewInput):
         "decision":decision,
         "reason":reason,
         "analysis":analysis,
+        "evidence_sources":evidence_sources,
         "hard_gates":[gate.model_dump(mode="json") for gate in request.hard_gates],
         "research_coverage":coverage,
         "missing_research_categories":missing,
@@ -217,11 +230,12 @@ def candidacy_review(request: CandidacyReviewInput):
 @app.post("/api/jobs/collect/{source}/{board}")
 async def collect_jobs(source:str,board:str):
     try:
-        results=await greenhouse(board) if source=="greenhouse" else await lever(board) if source=="lever" else None
-        if results is None: raise HTTPException(400,"Source must be greenhouse or lever")
-        created=[]
-        for inp,eid in results:
-            created.append(store.add_job(Job(id=uid(),external_id=eid,**inp.model_dump())))
+        results=await greenhouse(board) if source=="greenhouse" else await lever(board) if source=="lever" else await ashby(board) if source=="ashby" else None
+        if results is None: raise HTTPException(400,"Source must be greenhouse, lever or ashby")
+        slug=board.strip().rstrip('/').split('/')[-1]
+        store.sync_board(source,slug,results)
+        ids={external_id for _,external_id in results}
+        created=[job for job in store.jobs() if job.external_id in ids]
         return {"source":source,"found":len(results),"jobs":created}
     except httpx.HTTPError as e: raise HTTPException(502,f"Could not reach job board: {e}")
 @app.post("/api/resume/tailor")
@@ -330,7 +344,7 @@ def delete_personal_data(request: DeletePersonalDataRequest):
 
 @app.get("/api/jobs/rank")
 def rank_saved_jobs(method: str="tfidf"):
-    if method not in {"tfidf","keyword","semantic"}: raise HTTPException(400,"method must be tfidf, keyword or semantic")
+    if method not in {"tfidf","keyword","semantic","hybrid"}: raise HTTPException(400,"method must be tfidf, keyword, semantic or hybrid")
     achievements=store.get_all("achievements",Achievement)
     ranked=[]
     for job in store.jobs():
@@ -347,7 +361,7 @@ def evaluate_rankers(labels: RelevanceLabels):
     by_id={x.id:x for x in store.jobs()}; unknown=set(labels.relevance)-set(by_id)
     if unknown: raise HTTPException(422,"Every relevance label must refer to a saved job ID")
     achievements=store.get_all("achievements",Achievement); output={}
-    for method in ("keyword","tfidf","semantic"):
+    for method in ("keyword","tfidf","hybrid","semantic"):
         try:
             scored=[]
             for id,job in by_id.items():
@@ -356,20 +370,20 @@ def evaluate_rankers(labels: RelevanceLabels):
             ranked=[id for _,id in sorted(scored,reverse=True)]
             output[method]=evaluate(ranked,labels.relevance,labels.k)
         except RuntimeError as exc: output[method]={"available":False,"detail":str(exc)}
-    return {"results":output,"note":"This comparison is meaningful only for the saved jobs you label. Keep a varied labelled set and treat small samples as preliminary."}
+    return {"results":output,"sample_size":len(labels.relevance),"label_distribution":{str(level):sum(value==level for value in labels.relevance.values()) for level in range(4)},"note":"This compares the saved roles you labelled against the evidence ranking. Fewer than 30 varied roles is an initial check, not validation; report results by role family and review errors manually."}
 
 
 @app.get("/api/digest")
 def daily_digest(days: int=1):
     if days<1 or days>30: raise HTTPException(400,"days must be from 1 to 30")
     cutoff=datetime.now(timezone.utc)-timedelta(days=days)
-    achievements=store.get_all("achievements",Achievement); rows=[]
+    rows=[]
     for job in store.jobs():
-        if job.created_at.replace(tzinfo=timezone.utc)<cutoff: continue
+        if not job.is_open or job.created_at.replace(tzinfo=timezone.utc)<cutoff: continue
         report=job_analysis(store,job,job.id)
         rows.append({"job":job,"fit_score":report.fit_score,"strengths":report.strengths,"gaps":report.gaps})
     rows.sort(key=lambda row:(row["fit_score"],row["job"].created_at),reverse=True)
-    return {"created_at":datetime.now(timezone.utc),"window_days":days,"new_jobs":len(rows),"opportunities":rows[:25],"notice":"Digest includes roles already in CareerOS during the selected time window. Import boards first; no automatic email is sent."}
+    return {"created_at":datetime.now(timezone.utc),"window_days":days,"new_jobs":len(rows),"opportunities":rows[:25],"notice":"Digest includes open roles first seen in CareerOS during the selected time window. A source posting date is shown separately when available. Import boards first; no automatic email is sent."}
 
 
 @app.post("/api/discovery/refresh")

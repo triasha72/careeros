@@ -92,6 +92,9 @@ class Job(JobInput):
     id: str
     external_id: str | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    last_seen_at: datetime | None = None
+    closed_at: datetime | None = None
+    is_open: bool = True
 
 class ApplicationStageEvent(BaseModel):
     status: ApplicationStatus

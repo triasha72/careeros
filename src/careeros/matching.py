@@ -28,7 +28,11 @@ def _semantic_corpus(model_name: str, texts: tuple[str,...]):
     return model.encode(list(texts),normalize_embeddings=True,convert_to_numpy=True,show_progress_bar=False)
 
 def score_achievements(description: str, achievements: list[Achievement], method="tfidf"):
-    if method not in {"tfidf","keyword","semantic"}: raise ValueError("method must be keyword, tfidf or semantic")
+    if method=="hybrid":
+        keyword=score_achievements(description,achievements,"keyword")
+        tfidf=score_achievements(description,achievements,"tfidf")
+        return {key:(keyword.get(key,0.0)+tfidf.get(key,0.0))/2 for key in keyword.keys()|tfidf.keys()}
+    if method not in {"tfidf","keyword","semantic"}: raise ValueError("method must be keyword, tfidf, semantic or hybrid")
     if method=="semantic":
         import os
         model_name=os.getenv("CAREEROS_EMBEDDING_MODEL","sentence-transformers/all-MiniLM-L6-v2")

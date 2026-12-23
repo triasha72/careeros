@@ -42,10 +42,19 @@ def build_application_graph(store):
         return {"resume":resume,"trace":state["trace"]+[{"step":"Resume engineering","status":"complete","detail":f"Drafted {len(bullets)} bullets from candidate records."}]}
 
     def verification(state: ApplicationState):
-        evidence_ids={x["id"] for x in state["evidence"]}
-        checks=[{"achievement_id":b["achievement_id"],"supported":bool(b["evidence_ids"]) and all(e in evidence_ids for e in b["evidence_ids"]),"verified":b["verified"],"evidence_ids":b["evidence_ids"]} for b in state["resume"]["experience"]]
-        all_supported=all(c["supported"] for c in checks)
-        return {"claim_checks":checks,"trace":state["trace"]+[{"step":"Claim verification","status":"approved" if all_supported else "needs_review","detail":f"{sum(c['supported'] for c in checks)} of {len(checks)} bullets have a source record; human review is still required."}]}
+        evidence_by_id={x["id"]:x for x in state["evidence"]}
+        checks=[]
+        for bullet in state["resume"]["experience"]:
+            sources=[evidence_by_id[source_id] for source_id in bullet["evidence_ids"] if source_id in evidence_by_id]
+            checks.append({
+                "achievement_id":bullet["achievement_id"],"claim":bullet["text"],
+                "supported":bool(bullet["evidence_ids"]) and len(sources)==len(bullet["evidence_ids"]),
+                "verified":bullet["verified"],"evidence_ids":bullet["evidence_ids"],
+                "sources":[{"id":source["id"],"title":source["title"],"url":source.get("url"),"kind":source["kind"],"recorded_at":source["created_at"],"reviewed":source["verified"],"reviewed_at":source.get("verified_at")} for source in sources],
+                "review_required":not bullet["verified"] or not sources or any(not source["verified"] for source in sources),
+            })
+        ready=bool(checks) and all(c["supported"] and not c["review_required"] for c in checks)
+        return {"claim_checks":checks,"trace":state["trace"]+[{"step":"Claim verification","status":"ready_for_candidate_review" if ready else "needs_review","detail":f"{sum(c['supported'] for c in checks)} of {len(checks)} bullets have source records; review every source and claim before use."}]}
 
     graph=StateGraph(ApplicationState)
     graph.add_node("candidate_knowledge",candidate_knowledge)

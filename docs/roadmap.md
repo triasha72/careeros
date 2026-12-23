@@ -30,11 +30,11 @@ The daily workflow is only partly automated today. CareerOS does not search Link
 | Milestone | Current status |
 | --- | --- |
 | M1: Candidate knowledge | Shipped: profile, experience, achievement, and evidence records in SQLite |
-| M2: Retrieval | Shipped baseline keyword and TF-IDF search; semantic retrieval is optional |
+| M2: Retrieval | Shipped keyword, TF-IDF, and hybrid baselines; semantic retrieval is optional |
 | M3: Job analysis | Shipped: first-pass evidence score, strengths, and gaps |
 | M4: Agent workflows | Partial: controlled deterministic LangGraph workflow; no LLM agents yet |
 | M5: Resume engineering | Shipped baseline PDF/DOCX generation with source-linked claims; human review remains required |
-| M6: Job discovery | Partial: Greenhouse and Lever only; no Ashby or permitted LinkedIn integration |
+| M6: Job discovery | Partial: Greenhouse, Lever, and Ashby; no permitted LinkedIn integration |
 | M7: Daily intelligence | Partial: scheduled board refresh and API digest; no email delivery or complete multi-source search |
 | M8: Deployment | Shipped local Docker setup and CI; no public multi-user hosting or operations service |
 
@@ -72,56 +72,61 @@ The daily workflow is only partly automated today. CareerOS does not search Link
 
 **Progress:** export and deletion controls, request limits, and resume checks are implemented. Individual sign-in, user isolation, HTTPS, and host-managed secrets remain open before remote hosting.
 
-## Stage 3: Add recovery and operational checks
+## Stage 3: Strengthen the role-to-application workflow
 
-- [ ] Schedule encrypted backups to storage outside the app host.
-- [ ] Set a retention policy and test restore from an off-host backup.
-- [ ] Add alerts for API/dashboard health failures, disk capacity, backup failures, and repeated application errors.
-- [ ] Pin and regularly update dependencies; add automated dependency and container image vulnerability checks.
-- [ ] Document response steps for service failure, a bad upgrade, or a lost database volume.
+- [x] Treat company research older than the configured freshness window as stale; default is 90 days.
+- [x] Return source IDs, URLs, source types, check dates, and freshness in candidacy review results.
+- [x] Return source details and review status for each tailored achievement claim.
+- [x] Show claim/source review details in the browser dashboard and ask for human confirmation before resume export.
+- [ ] Add permitted, dated company and team research sources with saved excerpts and URLs.
+- [ ] Add interview preparation tied to role requirements and the candidate's own evidence.
+- [ ] Add a clear before/after comparison for tailored resume content and require review of changed text.
 
-**Done when:** an off-host backup restores within a documented recovery target and alerts reach the operator.
+**Progress:** stale research and evidence review are more visible. Company research discovery, interview preparation, and a change-by-change resume comparison remain open.
 
-## Stage 4: Expand the multi-agent and research workflow
+## Stage 4: Measure matching quality
 
-- [ ] Add provider-neutral LLM interfaces only where current deterministic rules are insufficient.
-- [ ] Add company research from permitted search or company sources, with URL, date, and quoted evidence stored for review.
-- [ ] Add a verification step that can send unsupported draft claims back for correction.
-- [ ] Add a human approval point before exporting or using any generated application material.
-- [ ] Add interview preparation and a comparison showing what changed from the master resume.
+- [x] Add a hybrid keyword and TF-IDF option alongside the existing ranking methods.
+- [x] Add a blank reviewed-label template and describe how to build a varied evaluation set without publishing personal data.
+- [x] Return label distribution and sample size with Precision@K, Recall@K, and NDCG@K.
+- [ ] Review and label at least 30 varied roles using the method in [matching-evaluation.md](matching-evaluation.md).
+- [ ] Record false positives and false negatives by role family, then change ranking only when the labelled results support it.
 
-**Done when:** each generated conclusion links to inspectable evidence, unsupported claims are blocked or flagged, and the user can review every material change.
+**Progress:** evaluation tools are ready; no candidate-specific labels or performance claims have been invented. Quality is not validated until a varied set is manually labelled and reviewed.
 
-## Stage 5: Measure matching quality as Applied ML work
+## Stage 5: Improve public job discovery
 
-- [ ] Build a small, varied set of job descriptions with manually reviewed relevance and fit labels.
-- [ ] Compare keyword, TF-IDF, optional semantic, and hybrid evidence-based rankings.
-- [ ] Report Precision@5, Recall@10, NDCG@10, human-rated relevance, and ranking consistency.
-- [ ] Record false positives and false negatives and revise the method only when results support the change.
-- [ ] Publish the dataset method, evaluation limits, and results without private candidate information.
-
-**Done when:** the ranking has repeatable measurements against reviewed examples rather than a score with no validation.
-
-## Stage 6: Broaden discovery and daily intelligence
-
-- [ ] Add Ashby public job feeds and carefully selected company career sources.
-- [ ] Store listing source, first-seen time, update time, location, level, and original application URL where available.
-- [ ] Improve duplicate handling and identify stale or removed listings.
-- [ ] Treat LinkedIn jobs and recruiter posts only through permitted alerts or integrations; do not rely on unauthorized scraping.
+- [x] Add the Ashby public job posting feed alongside Greenhouse and Lever.
+- [x] Store first-seen time, last-seen time, and closed state for feed listings.
+- [x] Reconcile listings after a complete successful board refresh; a failed board fetch does not close its jobs.
+- [ ] Check duplicate and stale handling against several real public boards and preserve reviewed labels when listings update.
 - [ ] Add an opt-in daily report after source coverage and ranking quality are measured.
+- [x] Keep LinkedIn and review-site research to permitted integrations or user-supplied notes; do not scrape.
 
-**Done when:** each listing is traceable to a source and time, duplicates/stale roles are handled, and the report shows why roles were prioritized.
+**Progress:** Ashby is implemented. Broader source coverage, field-quality checks, and measured daily prioritization remain open.
+
+## Stage 6: Add recovery and maintenance checks
+
+- [x] Add a script for consistent SQLite snapshots, gzip compression, age encryption, and retention cleanup.
+- [x] Document off-host backup setup and a safe restore procedure.
+- [x] Configure automated dependency update pull requests for Python packages, the base Docker image, and GitHub Actions.
+- [x] Document service failure, bad upgrade, and database volume recovery steps.
+- [ ] Configure an off-host encrypted backup destination and run the first scheduled backup.
+- [ ] Restore an encrypted snapshot into an isolated volume and record the restore result and recovery time.
+- [ ] Add alerts for API/dashboard health failures, disk capacity, backup failures, and repeated application errors.
+
+**Progress:** backup tooling is present but no off-host destination or alert receiver is configured. Stage 6 is not complete until a restore drill succeeds.
 
 ## Stage 7: Support multiple users or higher availability only if needed
 
 - [ ] Decide whether user count or concurrent writes justify leaving SQLite.
 - [ ] If needed, add PostgreSQL behind a storage interface and a tested migration from SQLite.
-- [ ] Add tenant ownership to every record and enforce it in API queries.
-- [ ] Add database backup and migration recovery steps.
+- [ ] Add individual sign-in, tenant ownership to every record, and enforce ownership in every API query.
+- [ ] Add HTTPS, host-managed secrets, backup and migration recovery, and operational alerts.
 - [ ] Load-test expected user and data volume before selecting production capacity.
 
 **Done when:** migration preserves records, tenant isolation is tested, and measured load has headroom. Skip this stage for a personal local app unless the need is real.
 
 ## Current release boundary
 
-CareerOS is suitable for local, single-user experimentation. Its Compose setup is not a public multi-user service. It does not yet provide individual accounts, managed database hosting, off-host automatic backups, or operational alerting. Research-site content is user-supplied and reviewed; CareerOS does not automatically inspect Reddit, Glassdoor, Indeed, or LinkedIn.
+CareerOS is suitable for local, single-user experimentation. Its Compose setup is not a public multi-user service. It does not yet provide individual accounts, managed database hosting, a configured off-host backup destination, or external operational alerting. The encrypted backup script and recovery runbook still require a real destination and restore drill. Research-site content is user-supplied and reviewed; CareerOS does not automatically inspect Reddit, Glassdoor, Indeed, or LinkedIn.

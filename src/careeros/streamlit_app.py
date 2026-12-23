@@ -184,6 +184,12 @@ def show_candidacy():
                         f"- {item['statement']} "
                         f"({'verified' if item['verified'] else 'needs candidate review'})"
                     )
+                    source_detail=next((row for row in result.get("evidence_sources",[]) if row["achievement_id"]==item["id"]),None)
+                    if source_detail and source_detail["sources"]:
+                        for source in source_detail["sources"]:
+                            st.caption(f"Source: {source['title']} · {source['kind']} · recorded {source.get('recorded_at', 'date not recorded')} · reviewed {source.get('reviewed_at') or 'not reviewed'} · {source.get('url') or 'no URL recorded'}")
+                    else:
+                        st.caption("No source record is linked to this achievement yet.")
             else:
                 st.write("No matching achievements are recorded.")
         with col_b:
@@ -195,7 +201,8 @@ def show_candidacy():
         st.markdown("**Research coverage**")
         for category, details in result["research_coverage"].items():
             label = RESEARCH_CATEGORIES.get(category, category)
-            mark = "Recorded" if details["complete"] else "Missing"
+            stale=details.get("stale_sources",0); undated=details.get("undated_sources",0); future=details.get("future_dated_sources",0)
+            mark = "Current source recorded" if details["complete"] else (f"Needs refresh ({stale} stale, {undated} undated, {future} future dated)" if details["sources"] else "Missing")
             st.write(f"- {label}: {mark}")
             for source in details["sources"]:
                 st.caption(f"{source['topic']} · checked {source.get('checked_at') or 'date missing'} · {source['url']}")
