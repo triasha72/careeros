@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 import uuid
 from datetime import date, datetime, time, timezone
+from zoneinfo import ZoneInfo
 from urllib.parse import quote_plus
 
 import httpx
@@ -14,6 +15,7 @@ import streamlit as st
 
 API_URL = os.getenv("CAREEROS_API_URL", "http://127.0.0.1:8000").rstrip("/")
 API_TOKEN = os.getenv("CAREEROS_API_TOKEN", "")
+USER_TIMEZONE = ZoneInfo(os.getenv("CAREEROS_TIMEZONE", "America/New_York"))
 
 STATUS_LABELS = {
     "saved": "Saved",
@@ -286,9 +288,14 @@ def show_tracker():
                     format_func=lambda value: STATUS_LABELS[value],
                 )
                 notes = st.text_area("Notes, contacts, and next actions", value=app.get("notes", ""))
+                has_followup = st.checkbox(
+                    "Set a follow-up date",
+                    value=bool(app.get("follow_up_date")),
+                )
                 followup = st.date_input(
                     "Next follow-up date",
-                    value=date.fromisoformat(app["follow_up_date"]) if app.get("follow_up_date") else None,
+                    value=date.fromisoformat(app["follow_up_date"]) if app.get("follow_up_date") else date.today(),
+                    disabled=not has_followup,
                 )
                 add_interview = st.checkbox("Add an interview or HR event")
                 event_stage = st.selectbox(
@@ -303,7 +310,7 @@ def show_tracker():
             if save:
                 events = list(app.get("interview_events", []))
                 if add_interview:
-                    scheduled = datetime.combine(event_date, event_time).replace(tzinfo=timezone.utc)
+                    scheduled = datetime.combine(event_date, event_time).replace(tzinfo=USER_TIMEZONE)
                     events.append(
                         {
                             "id": str(uuid.uuid4()),
@@ -318,7 +325,7 @@ def show_tracker():
                     {
                         "status": status,
                         "notes": notes,
-                        "follow_up_date": followup.isoformat() if followup else None,
+                        "follow_up_date": followup.isoformat() if has_followup else None,
                         "interview_events": events,
                     },
                 )
