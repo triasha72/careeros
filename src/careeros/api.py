@@ -113,6 +113,10 @@ def update_application(application_id: str, update: ApplicationUpdate):
     if "status" in fields:
         if update.status is None: raise HTTPException(422,"Application status cannot be empty")
         if update.status != item.status:
+            if not item.stage_history:
+                item.stage_history.append(
+                    ApplicationStageEvent(status=item.status, changed_at=item.updated_at, note="History begins from the saved application.")
+                )
             item.stage_history.append(ApplicationStageEvent(status=update.status, note=update.notes or ""))
             item.status=update.status
     if "notes" in fields:
@@ -129,6 +133,8 @@ def update_application(application_id: str, update: ApplicationUpdate):
 @app.post("/api/candidacy/review")
 def candidacy_review(request: CandidacyReviewInput):
     job=request.job
+    if not job.url.startswith(("https://","http://")):
+        raise HTTPException(422,"Add the current official job posting URL before assessing candidacy")
     analysis=job_analysis(store,job)
     notes=[note for note in store.research_notes() if note.company.casefold()==job.company.casefold() and (not note.role or note.role.casefold()==job.title.casefold())]
     coverage={}
