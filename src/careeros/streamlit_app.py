@@ -159,9 +159,11 @@ def show_candidacy():
         if not result:
             return
         st.session_state["last_candidacy_review"] = result
+        st.session_state["last_candidacy_key"] = (company, title, job_url)
 
     result = st.session_state.get("last_candidacy_review")
-    if result:
+    current_key = (company, title, job_url)
+    if result and st.session_state.get("last_candidacy_key") == current_key:
         st.subheader("Assessment")
         decisions = {
             "apply": "Apply",
@@ -196,7 +198,8 @@ def show_candidacy():
             mark = "Recorded" if details["complete"] else "Missing"
             st.write(f"- {label}: {mark}")
             for source in details["sources"]:
-                st.caption(f"{source['topic']} · {source['url']}")
+                st.caption(f"{source['topic']} · checked {source.get('checked_at') or 'date missing'} · {source['url']}")
+                st.write(source["findings"])
         if result["hard_gates"]:
             st.markdown("**Required gates**")
             for gate in result["hard_gates"]:
