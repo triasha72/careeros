@@ -1,12 +1,14 @@
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
-from fastapi import FastAPI, HTTPException
+from io import BytesIO
+from fastapi import FastAPI, HTTPException, UploadFile, File
+from fastapi.responses import StreamingResponse
 from fastapi.responses import HTMLResponse
 import httpx
 from .models import *
 from .store import Store, uid
-from .services import job_analysis, save_job, tailor, outreach_draft, outreach_metrics
+from .services import job_analysis, save_job, tailor, outreach_draft, outreach_metrics, resume_pdf, resume_docx, extract_resume_text
 from .collectors import greenhouse, lever
 
 store=Store()
@@ -90,3 +92,29 @@ def import_text(text:str):
         ev=Evidence(id=uid(),title="Imported candidate document",kind=EvidenceType.OTHER,excerpt=line[:1000],verified=False)
         store.put("evidence","Evidence",ev); created.append(ev)
     return {"created":len(created),"message":"Imported lines are source material only; verify them and create achievements before use."}
+
+
+@app.post("/api/profile/resume")
+async def upload_resume(file: UploadFile = File(...)):
+    name=(file.filename or "").lower()
+    kind="pdf" if name.endswith(".pdf") else "docx" if name.endswith(".docx") else "txt" if name.endswith(".txt") else None
+    if not kind: raise HTTPException(415,"Upload a PDF, DOCX or TXT resume.")
+    data=await file.read(8*1024*1024+1)
+    if len(data)>8*1024*1024: raise HTTPException(413,"Resume files must be 8 MB or smaller.")
+    try: text=extract_resume_text(data,kind)
+    except RuntimeError as e: raise HTTPException(503,str(e))
+    if len(text.strip())<40: raise HTTPException(422,"No readable text found. For a scanned PDF, save a text-based copy first.")
+    record=Evidence(id=uid(),title=f"Resume upload: {Path(file.filename).name}",kind=EvidenceType.RESUME,excerpt=text[:20000],verified=False)
+    store.put("evidence","Evidence",record)
+    return {"evidence":record,"characters_extracted":len(text),"message":"Resume text saved as unverified source material. Review it and add verified achievements before tailoring."}
+
+@app.post("/api/resume/export/{format}")
+def export_resume(format:str,j:JobInput):
+    if format not in {"pdf","docx"}: raise HTTPException(400,"Format must be pdf or docx")
+    package=tailor(store,j)
+    try:
+        data=resume_pdf(package) if format=="pdf" else resume_docx(package)
+    except RuntimeError as e: raise HTTPException(503,str(e))
+    media="application/pdf" if format=="pdf" else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    filename=f"careeros-{j.company.lower().replace(' ','-')}-{format}.{format}"
+    return StreamingResponse(BytesIO(data),media_type=media,headers={"Content-Disposition":f'attachment; filename="{filename}"'})
