@@ -16,7 +16,10 @@ def tailor(store:Store,job:JobInput):
     bullets=[]
     for a in selected:
         bullets.append({"text":a.statement,"achievement_id":a.id,"evidence_ids":a.evidence_ids,"verified":a.verified})
-    return {"profile":store.profile(),"job":job,"analysis":analysis,"resume":{"headline":job.title,"summary":store.profile().summary,"skills":analysis.matched_skills,"experience":bullets,"warning":"Review every detail before use. Seeded candidate records are unverified examples."}}
+    evidence_ids={item.id for item in store.get_all("evidence",Evidence)}
+    claim_checks=[{"achievement_id":item["achievement_id"],"supported":bool(item["evidence_ids"]) and all(source in evidence_ids for source in item["evidence_ids"]),"verified":item["verified"]} for item in bullets]
+    workflow=[{"step":"Candidate evidence retrieval","status":"complete","detail":f"Selected {len(selected)} achievement records."},{"step":"Fit review","status":"complete","detail":f"Explainable baseline score: {analysis.fit_score}/100."},{"step":"Resume drafting","status":"complete","detail":f"Prepared {len(bullets)} evidence-linked bullets."},{"step":"Claim check","status":"complete" if all(c["supported"] for c in claim_checks) else "needs_review","detail":f"{sum(c['supported'] for c in claim_checks)} of {len(claim_checks)} bullets have source records."}]
+    return {"profile":store.profile(),"job":job,"analysis":analysis,"workflow":workflow,"claim_checks":claim_checks,"resume":{"headline":job.title,"summary":store.profile().summary,"skills":analysis.matched_skills,"experience":bullets,"warning":"Review every detail before use. Seeded candidate records are unverified examples."}}
 
 def outreach_draft(profile:CandidateProfile,company:str,recipient_name:str,recipient_role:str,source_url:str,reason:str):
     name=recipient_name.strip() or "there"
