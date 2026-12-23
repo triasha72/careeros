@@ -93,18 +93,32 @@ class Job(JobInput):
     external_id: str | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+class ApplicationStageEvent(BaseModel):
+    status: ApplicationStatus
+    changed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    note: str = ""
+
+class InterviewEvent(BaseModel):
+    id: str
+    stage: ApplicationStatus
+    scheduled_at: datetime
+    notes: str = ""
+
 class Application(BaseModel):
     id: str
     job_id: str
     status: ApplicationStatus = ApplicationStatus.SAVED
     notes: str = ""
     follow_up_date: date | None = None
+    stage_history: list[ApplicationStageEvent] = Field(default_factory=list)
+    interview_events: list[InterviewEvent] = Field(default_factory=list)
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class ApplicationUpdate(BaseModel):
     status: ApplicationStatus | None = None
     notes: str | None = Field(default=None, max_length=10_000)
     follow_up_date: date | None = None
+    interview_events: list[InterviewEvent] | None = None
 
 class OutreachDraft(BaseModel):
     id: str
@@ -142,6 +156,28 @@ class RelevanceLabels(BaseModel):
     relevance: dict[str, int] = Field(min_length=1)
     k: int = Field(default=5, ge=1, le=100)
 
+class ResearchCategory(StrEnum):
+    ROLE_REQUIREMENTS = "role_requirements"
+    COMPANY_CONTEXT = "company_context"
+    EMPLOYEE_FEEDBACK = "employee_feedback"
+    SIMILAR_PROFILES = "similar_profiles"
+    ELIGIBILITY = "eligibility"
+
+class GateStatus(StrEnum):
+    MET = "met"
+    PARTLY_MET = "partly_met"
+    NOT_MET = "not_met"
+    UNKNOWN = "unknown"
+
+class HardGateInput(BaseModel):
+    requirement: str = Field(min_length=3, max_length=500)
+    status: GateStatus = GateStatus.UNKNOWN
+    evidence_note: str = Field(default="", max_length=2_000)
+
+class CandidacyReviewInput(BaseModel):
+    job: JobInput
+    hard_gates: list[HardGateInput] = Field(default_factory=list, max_length=30)
+
 class CompanyResearchNote(BaseModel):
     id: str
     company: str = Field(min_length=1, max_length=300)
@@ -150,6 +186,8 @@ class CompanyResearchNote(BaseModel):
     findings: str = Field(min_length=10, max_length=20_000)
     source_url: str = Field(min_length=8, max_length=2_000)
     source_kind: str = "company_site"
+    category: ResearchCategory = ResearchCategory.COMPANY_CONTEXT
+    checked_at: date | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class GitHubRepositoryInput(BaseModel):
