@@ -4,8 +4,10 @@ from .models import *
 from .store import Store, uid
 from .matching import analyze
 
-def job_analysis(store:Store, job:JobInput, job_id=None):
-    return JobAnalysis(**analyze(job.title,job.company,job.description,store.get_all("achievements",Achievement),job_id))
+def job_analysis(store:Store, job:JobInput, job_id=None, method="tfidf"):
+    result=analyze(job.title,job.company,job.description,store.get_all("achievements",Achievement),job_id,method)
+    result["score_method"]=f"{method.upper()} retrieval with evidence coverage"
+    return JobAnalysis(**result)
 
 def save_job(store:Store, inp:JobInput):
     job=Job(id=uid(),**inp.model_dump()); return store.add_job(job)
