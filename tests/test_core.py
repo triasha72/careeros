@@ -33,3 +33,29 @@ def test_health_route():
 def test_small_sample_is_flagged():
     o=OutreachDraft(id='x',company='A',why_relevant='role',subject='Hello',body='Hi',status=OutreachStatus.SENT,sent_at=datetime.now(timezone.utc))
     assert outreach_metrics([o])['small_sample'] is True
+
+def test_resume_text_ingestion_txt():
+    from careeros.services import extract_resume_text
+    assert extract_resume_text(b"Candidate\nPython experience", "txt").startswith("Candidate")
+
+def test_ranking_metrics():
+    from careeros.evaluation import evaluate
+    result=evaluate(["a","b","c"],{"a":3,"b":0,"c":1},k=2)
+    assert result["precision_at_k"] == 0.5
+    assert 0 < result["recall_at_k"] <= 1
+    assert 0 < result["ndcg_at_k"] <= 1
+
+def test_resume_upload_keeps_extracted_source_unverified():
+    with TestClient(app) as c:
+        response=c.post('/api/profile/resume',files={'file':('resume.txt',b'Triasha Sarkar\nPython and scientific machine learning project experience.','text/plain')})
+    assert response.status_code==200
+    assert response.json()['evidence']['verified'] is False
+    assert response.json()['characters_extracted'] > 40
+
+def test_resume_export_formats():
+    payload={'title':'Applied ML Engineer','company':'Example','description':'Python, PyTorch, simulation and model evaluation experience.'}
+    with TestClient(app) as c:
+        pdf=c.post('/api/resume/export/pdf',json=payload)
+        docx=c.post('/api/resume/export/docx',json=payload)
+    assert pdf.status_code==200 and pdf.content.startswith(b'%PDF')
+    assert docx.status_code==200 and docx.content.startswith(b'PK')
