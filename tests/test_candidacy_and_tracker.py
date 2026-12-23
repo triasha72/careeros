@@ -1,0 +1,193 @@
+from datetime import date, datetime, timezone
+
+from fastapi.testclient import TestClient
+
+from careeros import api as api_module
+from careeros.models import (
+    Achievement,
+    Application,
+    ApplicationStageEvent,
+    ApplicationStatus,
+    CompanyResearchNote,
+    Evidence,
+    EvidenceType,
+    JobInput,
+    ResearchCategory,
+)
+from careeros.store import Store
+from careeros.services import save_job
+
+
+def make_store(tmp_path, monkeypatch):
+    store = Store(str(tmp_path / "career.db"))
+    monkeypatch.setattr(api_module, "store", store)
+    return store
+
+
+def test_application_update_keeps_stage_history_interview_dates_and_follow_up(tmp_path, monkeypatch):
+    store = make_store(tmp_path, monkeypatch)
+    job = save_job(
+        store,
+        JobInput(
+            title="Machine Learning Engineer",
+            company="Example",
+            description="Python and production machine learning systems are required.",
+        ),
+    )
+    app = Application(
+        id="application-1",
+        job_id=job.id,
+        status=ApplicationStatus.SAVED,
+        stage_history=[ApplicationStageEvent(status=ApplicationStatus.SAVED)],
+    )
+    store.add_application(app)
+    interview_at = datetime(2026, 12, 29, 15, 30, tzinfo=timezone.utc).isoformat()
+
+    with TestClient(api_module.app) as client:
+        response = client.patch(
+            f"/api/applications/{app.id}",
+            json={
+                "status": "technical_interview",
+                "notes": "Technical round with the engineering team.",
+                "follow_up_date": "2026-12-30",
+                "interview_events": [
+                    {
+                        "id": "event-1",
+                        "stage": "technical_interview",
+                        "scheduled_at": interview_at,
+                        "notes": "Video call",
+                    }
+                ],
+            },
+        )
+
+    assert response.status_code == 200
+    updated = response.json()
+    assert updated["status"] == "technical_interview"
+    assert updated["follow_up_date"] == "2026-12-30"
+    assert [event["status"] for event in updated["stage_history"]] == [
+        "saved",
+        "technical_interview",
+    ]
+    assert updated["interview_events"][0]["id"] == "event-1"
+    assert store.get("applications", Application, app.id).notes == "Technical round with the engineering team."
+
+
+def test_candidacy_review_stays_incomplete_without_source_coverage(tmp_path, monkeypatch):
+    store = make_store(tmp_path, monkeypatch)
+    request = {
+        "job": {
+            "title": "Scientific ML Engineer",
+            "company": "Example",
+            "description": "Python and scientific machine learning experience required.",
+        },
+        "hard_gates": [
+            {
+                "requirement": "Python experience",
+                "status": "met",
+                "evidence_note": "Shown in a verified project.",
+            }
+        ],
+    }
+
+    with TestClient(api_module.app) as client:
+        response = client.post("/api/candidacy/review", json=request)
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["decision"] == "review_incomplete"
+    assert set(result["missing_research_categories"]) == {
+        "role_requirements",
+        "company_context",
+        "employee_feedback",
+        "similar_profiles",
+        "eligibility",
+    }
+
+
+def test_candidacy_review_can_recommend_apply_only_with_sources_gates_and_verified_evidence(
+    tmp_path, monkeypatch
+):
+    store = make_store(tmp_path, monkeypatch)
+    source = Evidence(
+        id="source-1",
+        title="Candidate-confirmed project report",
+        kind=EvidenceType.PROJECT_REPORT,
+        url="https://example.com/project",
+        excerpt="Project report with Python model evaluation work.",
+        verified=True,
+    )
+    store.put("evidence", "Evidence", source)
+    store.put(
+        "achievements",
+        "Achievement",
+        Achievement(
+            id="achievement-1",
+            statement="Built and evaluated Python machine-learning models for engineering data.",
+            skills=["Python", "machine learning"],
+            evidence_ids=[source.id],
+            verified=True,
+        ),
+    )
+    for category in ResearchCategory:
+        store.put(
+            "company_research",
+            "CompanyResearchNote",
+            CompanyResearchNote(
+                id=f"research-{category.value}",
+                company="Example",
+                role="Scientific ML Engineer",
+                topic=f"Checked {category.value}",
+                findings="Reviewed source facts and recorded the limits of this evidence.",
+                source_url=f"https://example.com/{category.value}",
+                category=category,
+                checked_at=date(2026, 12, 23),
+            ),
+        )
+    request = {
+        "job": {
+            "title": "Scientific ML Engineer",
+            "company": "Example",
+            "description": "Python and scientific machine learning experience required.",
+        },
+        "hard_gates": [
+            {
+                "requirement": "Python experience",
+                "status": "met",
+                "evidence_note": "Verified project report.",
+            }
+        ],
+    }
+
+    with TestClient(api_module.app) as client:
+        response = client.post("/api/candidacy/review", json=request)
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["decision"] == "apply"
+    assert result["missing_research_categories"] == []
+    assert result["verified_matched_achievements"] >= 1
+
+
+def test_candidacy_review_does_not_prioritize_an_unmet_required_gate(tmp_path, monkeypatch):
+    store = make_store(tmp_path, monkeypatch)
+    request = {
+        "job": {
+            "title": "Scientific ML Engineer",
+            "company": "Example",
+            "description": "Python and scientific machine learning experience required.",
+        },
+        "hard_gates": [
+            {
+                "requirement": "Required license",
+                "status": "not_met",
+                "evidence_note": "Candidate does not hold the required license.",
+            }
+        ],
+    }
+
+    with TestClient(api_module.app) as client:
+        response = client.post("/api/candidacy/review", json=request)
+
+    assert response.status_code == 200
+    assert response.json()["decision"] == "do_not_prioritize"
