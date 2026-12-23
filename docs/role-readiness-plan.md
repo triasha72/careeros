@@ -4,76 +4,80 @@ This plan compares one tailored résumé with current role requirements. It is a
 
 ## Target order
 
-1. **McKinsey — Specialist, Physical AI**: closest technical match. The résumé already shows aerospace training, simulation, scientific ML, surrogate modeling, statistical analysis, and sponsor-facing work.
-2. **Neural Concept — Forward Deployed Engineer, East Coast**: close match for engineering + ML + Python + simulation, with strong value in customer communication.
-3. **PhysicsX — Forward Deployed Software Engineer**: relevant applied engineering work, but the résumé should make production application delivery and customer use more concrete.
+1. **McKinsey — Specialist, Physical AI**: closest technical match. The résumé shows aerospace training, simulation, scientific ML, surrogate modeling, statistical analysis, and sponsor-facing work.
+2. **Neural Concept — Forward Deployed Engineer, East Coast**: close match for engineering, ML, Python, and simulation, with strong value in customer communication.
+3. **PhysicsX — Forward Deployed Software Engineer**: relevant applied engineering work. Make production application delivery and user evidence concrete.
 4. **PhysicsX — Senior Machine Learning Engineer**: strong subject overlap, but the posting asks for at least three years of commercial, non-research work after a master's or PhD, plus scaled production systems. The résumé does not establish that post-degree tenure.
 5. **McKinsey — Senior Data Scientist, Scientific AI**: methods overlap (DOE, surrogate models, graph neural networks), but the opening is in Life Sciences and asks for senior experience. Aerospace evidence alone does not establish the domain match.
 6. **PhysicsX — Senior Research Machine Learning Engineer**: relevant scientific ML, but the posting emphasizes distributed multi-GPU training and GPU kernel optimization that are not shown in the résumé.
 
 ## Evidence already present in the résumé
 
-Use these as the first proof points after checking every figure and date against the original project records:
+Use these as first proof points after checking each figure and date against the original project records:
 
 - **Scientific ML reliability:** reviewed 15,120 simulation cases; found 45% silent failures; reported a leakage-safe classifier at 96.8% accuracy and 0.986 ROC AUC on unseen geometries; traced failures to a solver convergence loop.
 - **Engineering surrogate work:** built a surrogate around the Argonne GREET lifecycle model for an SAF technoeconomic study and delivered a workflow and dashboard to a sponsor.
-- **Mesh and graph learning:** compared MLP, MeshGraphNet, and a point neural operator on AirfRANS, with simulation-based splits and reported interpolation and out-of-distribution evaluations.
+- **Mesh and graph learning:** compared MLP, MeshGraphNet, and a point neural operator on AirfRANS with simulation-based splits and reported interpolation and out-of-distribution evaluations.
 - **Industrial data work:** Rolls-Royce engine sensor data, anomaly detection, predictive maintenance, ingestion and data quality, and collaboration with lifecycle and systems engineers.
 - **Communication:** engineering comparisons and sponsor-facing deliverables.
 
-These are résumé claims, not independently verified by CareerOS. Link each to a project report, code, paper, or user-confirmed source before generating application materials. Do not convert skills listed in a résumé into proof of deployed systems.
+These are résumé claims, not independently verified by CareerOS. Link each to a project report, code, paper, or user-confirmed source before generating application materials. Do not treat a listed skill as proof of a deployed system.
 
-## Gaps and concrete closure work
+## What exists and what remains
 
-### 1. Show a reproducible engineering ML service
+The public [AIRFAANS repository](https://github.com/triasha72/AIRFAANS) already has a FastAPI endpoint, Docker support, a health check, input validation, a checkpoint predictor boundary, and a deterministic analytic fixture for CI. This is a useful software demonstration. The fixture is not CFD evidence, and the repository documentation says no production deployment is claimed.
 
-**Why:** PhysicsX and Neural Concept describe putting models into engineering workflows; McKinsey Physical AI describes deployable tools.
+The next technical step is therefore **not to build a second API**. It is to make the existing checkpoint path easy to reproduce with a real trained checkpoint and to save measurements from an actual run.
 
-**Build:** choose an existing public project (preferably AirfRANS). Add a small inference service with a documented input schema, model/version metadata, input validation, a repeatable example, and a clear error response. Include a Docker run path and a lightweight CI job. Do not claim production deployment unless a real user or environment has used it.
+### 1. Record a real-checkpoint service run
 
-**Evidence to capture:** repository link, clean setup from a fresh environment, sample input/output, measured latency and resource use on named hardware, automated checks, and a short screen recording or screenshots. State clearly that this is a portfolio demonstration.
+**Why:** PhysicsX and Neural Concept describe putting engineering models into customer workflows; McKinsey Physical AI describes deployable tools.
 
-### 2. Make the mesh/graph project easy to audit
+**Work:** use one existing AIRFAANS checkpoint with its matching dataset and release manifest. Follow the repository's release/readiness checks and configure the existing service. Save the exact commands, commit, checkpoint hash, manifest version, device, dependency versions, input case, output schema, cold-start time, repeated-request latency, and memory use. Include the /health response and one successful /v1/predict response.
 
-**Why:** PhysicsX specifically calls out point-cloud and mesh data; reviewers need to judge whether comparisons are fair.
+**Boundary:** label the result as a local portfolio demonstration unless an actual external user or production environment has used it. If the required checkpoint/data/manifest are not portable or cannot be shared, document the access constraint and keep a small analytic fixture clearly labeled as a software test.
 
-**Build:** publish a concise report describing data versions, split construction, normalization, seeds, metrics, hardware, failed runs, and limitations. Add one command that reproduces a small subset and machine-readable result files. Keep the full expensive run optional.
+### 2. Make mesh/graph results easy to audit
 
-**Evidence to capture:** test split IDs or hashes, config files, per-seed metrics, run time, resource use, and a results table generated from saved outputs. Preserve the known shifted-coverage limitation; do not hide it.
+**Why:** PhysicsX calls out point-cloud and mesh data; reviewers need to judge whether comparisons were fair.
 
-### 3. Demonstrate customer-style delivery
+**Work:** add a short report that points to the existing data version, split construction, normalization, seeds, metrics, hardware, failed runs, and limitations. Add one command for an affordable reproduction subset and machine-readable results if these are not already present. Keep the full expensive run optional.
+
+**Evidence to capture:** split IDs or hashes, configs, per-seed metrics, run time, resource use, and a results table generated from saved outputs. Preserve the known shifted-coverage limitation.
+
+### 3. Get feedback on a user-facing demo
 
 **Why:** Neural Concept and PhysicsX Field Engineering roles involve understanding an engineer's workflow, building a useful proof of concept, and explaining trade-offs.
 
-**Build:** package one engineering question as a small user-facing demo: problem, intended user, inputs, outputs, assumptions, and a short walkthrough. Use a real public project or an approved, de-identified example. Ask an engineering peer or mentor to review whether the output answers the stated question.
+**Work:** package the existing engineering demo around one clear user question: intended user, inputs, outputs, assumptions, and what decision the output can inform. Ask an engineering peer or mentor to review it. Record the feedback and what changed.
 
-**Evidence to capture:** reviewer role (with permission), feedback, changes made, and a brief explanation of the decision the demo supports. Do not call a peer review a customer deployment or claim customer training unless it happened.
+**Boundary:** do not call a peer review a customer deployment or claim customer training unless it happened.
 
-### 4. Resolve work and role eligibility before investing heavily
+### 4. Resolve role eligibility before investing heavily
 
-- Check each posting's location, travel, sponsorship, and export-control wording directly with the employer.
+- Check location, travel, sponsorship, and export-control wording on each live posting.
 - PhysicsX postings may require authorization to access controlled technology; the employer must determine eligibility. Do not infer eligibility from nationality or résumé details.
-- The PhysicsX Senior MLE's post-degree experience threshold is a role-level concern. Prioritize the FDE and other non-senior openings where the qualifications fit.
-- McKinsey's Scientific AI Senior Data Scientist posting focuses on Life Sciences. Apply only if other, unlisted evidence establishes that domain experience or if the role's recruiter confirms transferable engineering experience is in scope.
+- The PhysicsX Senior MLE's post-degree experience threshold is a role-level concern. Prioritize FDE and other non-senior openings where the qualifications fit.
+- McKinsey's Scientific AI Senior Data Scientist posting focuses on Life Sciences. Apply only if other evidence establishes that domain experience or if a recruiter confirms transferable engineering experience is in scope.
 
 ## Application packet work
 
-For each target, keep a separate résumé version and a source list:
+Keep a separate résumé version and source list for each target:
 
 - **Physical AI:** lead with simulation reliability, CFD/surrogate work, AirfRANS mesh learning, and sponsor deliverables. Add HPC only if there is a real run and record to cite.
 - **Neural Concept FDE:** lead with engineering + ML, Python, simulation, Rolls-Royce collaboration, and sponsor communication. Add customer proofs of concept or training only if actually completed.
-- **PhysicsX FDE:** lead with engineering workflows and reproducible software. Add API, Docker, CI, and user evidence from the new demo once completed.
-- **PhysicsX MLE:** emphasize mesh/graph models and time-series ML, but address the seniority and production evidence honestly.
+- **PhysicsX FDE:** lead with engineering workflows and reproducible software. Link the existing API/Docker demo; add real-checkpoint run measurements after capturing them.
+- **PhysicsX MLE:** emphasize mesh/graph models and time-series ML, but address seniority and production evidence honestly.
 - **Scientific AI:** foreground DOE, surrogate methods, uncertainty, statistical validation, and graph learning; do not imply biological or molecular experience without evidence.
 
 ## Suggested sequence
 
-1. Review the existing AirfRANS repository and confirm all résumé numbers, dates, hardware, and split details.
-2. Add the reproducible inference example and run instructions.
-3. Add the audit report and small-run reproduction.
-4. Ask one engineering reviewer for feedback on the demo and record what changed.
-5. Update the role-specific résumé versions with links to the resulting artifacts.
-6. Recheck the live job pages and eligibility details before applying.
+1. Confirm résumé metrics, dates, hardware, and split details against original records.
+2. Run the existing AIRFAANS checkpoint-backed API using its matching checkpoint, data, and release manifest. Record the run and resource measurements.
+3. Add or link the concise audit report and small-run reproduction.
+4. Get one engineering peer review of the demo and record the changes.
+5. Update the role-specific résumé versions with links to the resulting evidence.
+6. Recheck live job pages and eligibility details before applying.
 
 ## Role sources checked
 
