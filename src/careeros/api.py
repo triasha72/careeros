@@ -103,6 +103,22 @@ def application(job_id:str,status:ApplicationStatus=ApplicationStatus.SAVED,note
     return store.add_application(Application(id=uid(),job_id=job_id,status=status,notes=notes,follow_up_date=follow_up_date))
 @app.get("/api/applications")
 def applications(): return store.applications()
+
+@app.patch("/api/applications/{application_id}")
+def update_application(application_id: str, update: ApplicationUpdate):
+    item=store.get("applications",Application,application_id)
+    if not item: raise HTTPException(404,"Application not found")
+    fields=update.model_fields_set
+    if not fields: raise HTTPException(422,"Provide a status, notes, or follow-up date to update")
+    if "status" in fields:
+        if update.status is None: raise HTTPException(422,"Application status cannot be empty")
+        item.status=update.status
+    if "notes" in fields:
+        if update.notes is None: raise HTTPException(422,"Use an empty string to clear application notes")
+        item.notes=update.notes
+    if "follow_up_date" in fields: item.follow_up_date=update.follow_up_date
+    item.updated_at=datetime.now(timezone.utc)
+    return store.add_application(item)
 @app.post("/api/jobs/collect/{source}/{board}")
 async def collect_jobs(source:str,board:str):
     try:
