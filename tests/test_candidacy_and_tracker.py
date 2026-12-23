@@ -194,3 +194,13 @@ def test_candidacy_review_does_not_prioritize_an_unmet_required_gate(tmp_path, m
 
     assert response.status_code == 200
     assert response.json()["decision"] == "do_not_prioritize"
+
+
+def test_streamlit_research_helpers():
+    from careeros.streamlit_app import parse_gates, role_research_links
+
+    gates = parse_gates("Python experience | met | Verified in a project")
+    assert gates[0]["status"] == "met"
+    links = role_research_links("Example", "ML Engineer")
+    assert {"Reddit", "Indeed", "Glassdoor", "Similar public profiles"} <= set(links)
+    assert all(url.startswith("https://www.google.com/search?q=") for url in links.values())
