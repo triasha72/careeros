@@ -378,7 +378,7 @@ def evaluate_rankers(labels: RelevanceLabels):
             ranked=[id for _,id in sorted(scored,reverse=True)]
             output[method]=evaluate(ranked,labels.relevance,labels.k)
         except RuntimeError as exc: output[method]={"available":False,"detail":str(exc)}
-    return {"results":output,"sample_size":len(labels.relevance),"label_distribution":{str(level):sum(value==level for value in labels.relevance.values()) for level in range(4)},"note":"This compares the saved roles you labelled against the evidence ranking. Fewer than 30 varied roles is an initial check, not validation; report results by role family and review errors manually."}
+    distribution={str(level):sum(value==level for value in labels.relevance.values()) for level in (0,1,2,3)}\n    distribution.update({str(score):sum(value==score for value in labels.relevance.values()) for score in sorted(set(labels.relevance.values())) if score not in (0,1,2,3)})\n    return {"results":output,"sample_size":len(labels.relevance),"label_distribution":distribution,"note":"Scores may use decimals from 0 to 3. Precision and recall count any score above 0 as relevant, while NDCG uses the full graded score. Fewer than 30 varied roles is an initial check, not validation. Report results by role family and review errors manually."}
 
 
 @app.get("/api/digest")
