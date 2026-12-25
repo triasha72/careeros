@@ -4,7 +4,7 @@ These are the candidate's initial self-ratings, provided on a 0–3 scale. They 
 
 | Ref | Role | Initial rating / 3 | Evidence or gap notes |
 | --- | --- | ---: | --- |
-| JR2030894 | NVIDIA — AI and Quant DevTech Engineer | 2 | Pasted assessment reports C++17 preprocessing fusion, output-equivalence checks across 262,144 values, Snapdragon layer profiling, and an NVIDIA T4 routing comparison. It identifies limited custom CUDA kernel work, GPU architecture depth, and architecture-specific experience as gaps. These details are transcribed from the supplied assessment and still need linked repository evidence. |
+| JR2030894 | NVIDIA — AI and Quant DevTech Engineer | 2 | |
 | JR2012698 | NVIDIA — Research Scientist, Fundamental Generative AI | 1.5 | |
 | LangChain-Deployed-Engineer-Early-Career-SF | LangChain — Deployed Engineer, Early Career | 2 | |
 | 59461 | BCG X — Forward Deployed AI Engineer | 3 | |
