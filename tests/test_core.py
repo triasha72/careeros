@@ -45,6 +45,20 @@ def test_ranking_metrics():
     assert 0 < result["recall_at_k"] <= 1
     assert 0 < result["ndcg_at_k"] <= 1
 
+def test_fractional_relevance_scores_are_preserved_and_bounded():
+    from pydantic import ValidationError
+    from careeros.evaluation import evaluate
+    from careeros.models import RelevanceLabels
+    labels=RelevanceLabels(relevance={"a":2.7,"b":1.5})
+    assert labels.relevance == {"a":2.7,"b":1.5}
+    assert evaluate(["a","b"],labels.relevance,k=2)["ndcg_at_k"] == 1.0
+    try:
+        RelevanceLabels(relevance={"a":3.1})
+    except ValidationError:
+        pass
+    else:
+        raise AssertionError("scores above three must fail validation")
+
 def test_resume_upload_keeps_extracted_source_unverified():
     with TestClient(app) as c:
         response=c.post('/api/profile/resume',files={'file':('resume.txt',b'Triasha Sarkar\nPython and scientific machine learning project experience.','text/plain')})
