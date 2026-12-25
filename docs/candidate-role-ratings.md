@@ -13,7 +13,7 @@ These are the candidate's initial self-ratings, provided on a 0–3 scale. They 
 | Sieve-Forward-Deployed-Engineer-Physical-AI | Sieve — Forward Deployed Engineer, Physical AI | 2.5 | |
 | JR-2605627 | GlobalFoundries — Corporate Application Engineer, Physical AI | 2.4 | |
 | Meta-Software-Engineer-Machine-Learning-Seattle | Meta — Software Engineer, Machine Learning | 2.5 | |
-| 113797 | McKinsey — Data Scientist, QuantumBlack | 2.3 | |
+| 113797 | McKinsey — Data Scientist, QuantumBlack | 2.3 | Pasted assessment highlights NewsLens SQL and recommendation work, AeroRAG-X retrieval and model evaluation, and sponsored research as relevant evidence. It flags the one-year professional ML experience requirement, commercial impact, regular production deployment, and UK work eligibility as risks or unknowns. These findings come from the supplied assessment and need confirmation against source records and the current posting. |
 | Helsing-AI-Research-Engineer-GPU-Simulation | Helsing — AI Research Engineer, GPU Simulation | 2.7 | |
 | CollinearAI-MTS-AI-Physics-Simulations | Collinear.AI — MTS, AI Physics & Simulations | 2.4 | |
 | OpenOrion-ML-Engineer-SF | Open Orion — ML Engineer | 2.6 | |
