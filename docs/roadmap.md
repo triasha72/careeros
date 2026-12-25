@@ -92,7 +92,7 @@ The daily workflow is only partly automated today. CareerOS does not search Link
 - [ ] Review and label at least 30 varied roles using the method in [matching-evaluation.md](matching-evaluation.md).
 - [ ] Record false positives and false negatives by role family, then change ranking only when the labelled results support it.
 
-**Progress:** fifteen decimal candidate ratings have been recorded, with evidence notes still pending for fourteen roles. One separate NVIDIA role has a candidate-provided positive label. The endpoint accepts fractional labels. Quality is not validated until a varied set of at least 30 roles is supported by reviewed evidence notes and errors are inspected.
+**Progress:** fifteen decimal candidate ratings have been recorded, with evidence notes still pending for all fifteen roles. One separate NVIDIA role has a candidate-provided positive label. The endpoint accepts fractional labels. Quality is not validated until a varied set of at least 30 roles is supported by reviewed evidence notes and errors are inspected.
 
 ## Stage 5: Improve public job discovery
 
