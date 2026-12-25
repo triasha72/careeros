@@ -20,4 +20,4 @@ These are the candidate's initial self-ratings, provided on a 0–3 scale. They 
 | FocusedEnergy-ML-Engineer-Darmstadt | Focused Energy — Machine Learning Engineer | 2.5 | |
 | Genentech-ML-Engineer-Agentic-Drug-Discovery | Genentech — ML Engineer, Agentic Drug Discovery | 2.4 | |
 
-The evaluation endpoint currently accepts integer relevance labels from 0 to 3. Keep these decimal self-ratings separate from those labels unless CareerOS is updated to support fractional labels end to end. Add a short evidence note for each role before using the ratings to tune ranking.
+CareerOS now accepts finite decimal relevance labels from 0 to 3. These scores can be submitted to the ranking endpoint after the roles are saved and their CareerOS job IDs are known. The scores remain your initial self-ratings. Add evidence and gap notes before using results to change ranking behavior.
