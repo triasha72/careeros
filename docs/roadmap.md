@@ -88,11 +88,11 @@ The daily workflow is only partly automated today. CareerOS does not search Link
 
 - [x] Add a hybrid keyword and TF-IDF option alongside the existing ranking methods.
 - [x] Add a blank reviewed-label template and describe how to build a varied evaluation set without publishing personal data.
-- [x] Return label distribution and sample size with Precision@K, Recall@K, and NDCG@K.
+- [x] Return label distribution and sample size with Precision@K, Recall@K, and NDCG@K.\n- [x] Accept decimal relevance ratings from 0 through 3 and preserve graded scores in NDCG.
 - [ ] Review and label at least 30 varied roles using the method in [matching-evaluation.md](matching-evaluation.md).
 - [ ] Record false positives and false negatives by role family, then change ranking only when the labelled results support it.
 
-**Progress:** evaluation tools are ready; no candidate-specific labels or performance claims have been invented. Quality is not validated until a varied set is manually labelled and reviewed.
+**Progress:** decimal candidate ratings are recorded separately with evidence notes still pending. Evaluation accepts fractional labels. Quality is not validated until a varied set of at least 30 roles is supported by reviewed evidence notes and errors are inspected.
 
 ## Stage 5: Improve public job discovery
 
