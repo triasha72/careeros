@@ -1,6 +1,6 @@
 from datetime import date, datetime, timezone
 from enum import StrEnum
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 class EvidenceType(StrEnum):
     RESUME = "resume"
@@ -159,7 +159,14 @@ class DeletePersonalDataRequest(BaseModel):
     confirmation: str = Field(min_length=1, max_length=64)
 
 class RelevanceLabels(BaseModel):
-    relevance: dict[str, int] = Field(min_length=1)
+    relevance: dict[str, float] = Field(min_length=1)
+    @field_validator("relevance")
+    @classmethod
+    def finite_relevance(cls, value):
+        from math import isfinite
+        if any(not isfinite(score) or score < 0 or score > 3 for score in value.values()):
+            raise ValueError("relevance scores must be finite numbers from 0 to 3")
+        return value
     k: int = Field(default=5, ge=1, le=100)
 
 class ResearchCategory(StrEnum):
