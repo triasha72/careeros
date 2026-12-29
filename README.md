@@ -123,6 +123,8 @@ See the [CareerOS roadmap](docs/roadmap.md) for shipped work, private-install ac
 
 For an operator response guide covering unhealthy services, failed upgrades, and data-volume recovery, see the [operations runbook](docs/operations-runbook.md). Encrypted backup setup and restore steps are in the [deployment guide](docs/deployment.md).
 
+The first hosted version is planned as a private single-user VPS with Tailscale. See the [private hosting plan](docs/private-hosting-plan.md) and [VPS deployment guide](docs/vps-deployment.md). Multi-user accounts and per-user data separation are a later stage.
+
 ## Local Docker run
 
 Copy `.env.example` to `.env`, replace the access token with a long random value, then run `docker compose up --build`. The container listens only on localhost port 8000 by default and stores data in a persistent Docker volume. A public GitHub token can be set in `.env` to raise the README API rate limit; only read access is needed. Keep backups outside the machine as well. Do not expose this single-user service directly to the public internet.

@@ -1,0 +1,14 @@
+[Unit]
+Description=Check CareerOS and report its private monitor heartbeat
+After=docker.service tailscaled.service
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/opt/careeros
+EnvironmentFile=/etc/careeros/ops.env
+ExecStart=/opt/careeros/scripts/host-health-heartbeat.sh
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+NoNewPrivileges=true

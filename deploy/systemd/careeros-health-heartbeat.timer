@@ -1,0 +1,11 @@
+[Unit]
+Description=Check CareerOS health every minute
+
+[Timer]
+OnBootSec=2m
+OnUnitActiveSec=1m
+AccuracySec=15s
+Unit=careeros-health-heartbeat.service
+
+[Install]
+WantedBy=timers.target
