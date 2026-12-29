@@ -99,6 +99,7 @@ The daily workflow is only partly automated today. CareerOS does not search Link
 - [x] Add the Ashby public job posting feed alongside Greenhouse and Lever.
 - [x] Store first-seen time, last-seen time, and closed state for feed listings.
 - [x] Reconcile listings after a complete successful board refresh; a failed board fetch does not close its jobs.
+- [x] Add isolated regression coverage for duplicate listing IDs, updated listings, application links, and failed refreshes.
 - [ ] Check duplicate and stale handling against several real public boards and preserve reviewed labels when listings update.
 - [ ] Add an opt-in daily report after source coverage and ranking quality are measured.
 - [x] Keep LinkedIn and review-site research to permitted integrations or user-supplied notes; do not scrape.
