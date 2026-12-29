@@ -1,6 +1,6 @@
 # CareerOS operations runbook
 
-Use this for the private Compose installation. Keep a recent encrypted backup before upgrades or recovery work. Never remove the data volume as a troubleshooting step.
+Use this for the private Compose installation and the planned VPS setup. Keep a recent encrypted off-host backup before upgrades or recovery work. Never remove the data volume as a troubleshooting step.
 
 ## Check service health
 
@@ -43,4 +43,13 @@ docker compose ps
 
 ## Alerting and recovery target
 
-Compose health checks and automatic container restart are configured, but no external alert receiver is configured. The owner still needs to select an alert service and monitor API/dashboard health, disk capacity, backup age/failure, and repeated errors. Record a recovery time objective and recovery point objective after a restore drill; do not claim targets before measuring them.
+Compose health checks and automatic container restart are configured. The VPS setup includes systemd health-heartbeat and encrypted-backup timers. The health check reports only after the API, dashboard, and disk-threshold checks pass. The backup heartbeat is sent only after upload verification. Configure the two monitor URLs in root-owned environment files and confirm their alert delivery before adding real data. Repeated application-error alerts are not included because logs may contain sensitive information and need a separate redaction review. Record recovery time and recovery point after a restore drill; do not claim targets before measuring them.
+
+For VPS timer failures, inspect only the status and redacted error details:
+
+```bash
+sudo systemctl status careeros-health-heartbeat.service careeros-backup.service
+sudo journalctl -u careeros-health-heartbeat.service -u careeros-backup.service --since today
+```
+
+Do not paste environment files, heartbeat URLs, resume text, or full request logs into tickets or public issue reports.

@@ -63,14 +63,14 @@ The daily workflow is only partly automated today. CareerOS does not search Link
 
 ## Stage 2: Protect personal information before remote hosting
 
-- [ ] Replace the shared token with individual sign-in and per-user data access.
-- [ ] Put the app behind HTTPS and a maintained reverse proxy or identity-aware access layer.
+- [ ] Configure private single-user access and allow only Triasha's verified identity or tailnet devices.
+- [ ] Keep the VPS origin off the public internet and expose the dashboard through Tailscale Serve.
 - [ ] Keep secrets in the host's secret manager and ensure they do not appear in source control or logs.
 - [x] Define export and deletion behavior for active records; document that backups and downloaded files need separate retention.
 - [x] Set API request body limits. Review API server and reverse-proxy log settings before remote use.
 - [x] Review resume size and content handling, including file signatures and DOCX expansion bounds.
 
-**Progress:** export and deletion controls, request limits, and resume checks are implemented. Individual sign-in, user isolation, HTTPS, and host-managed secrets remain open before remote hosting.
+**Progress:** export and deletion controls, request limits, and resume checks are implemented. The first hosted version is private and single-user, so individual accounts and user isolation are deferred to Stage 7. Private access, host secrets, backup setup, and restore checks remain open. See the [private hosting plan](private-hosting-plan.md).
 
 ## Stage 3: Strengthen the role-to-application workflow
 
@@ -110,20 +110,20 @@ The daily workflow is only partly automated today. CareerOS does not search Link
 
 - [x] Add a script for consistent SQLite snapshots, gzip compression, age encryption, and retention cleanup.
 - [x] Document off-host backup setup and a safe restore procedure.
+- [x] Add VPS deployment instructions, loopback-only preflight, off-host upload, and systemd health/backup timer examples.
 - [x] Configure automated dependency update pull requests for Python packages, the base Docker image, and GitHub Actions.
 - [x] Document service failure, bad upgrade, and database volume recovery steps.
 - [ ] Configure an off-host encrypted backup destination and run the first scheduled backup.
 - [ ] Restore an encrypted snapshot into an isolated volume and record the restore result and recovery time.
 - [ ] Add alerts for API/dashboard health failures, disk capacity, backup failures, and repeated application errors.
 
-**Progress:** backup tooling is present but no off-host destination or alert receiver is configured. Stage 6 is not complete until a restore drill succeeds.
+**Progress:** repository-side backup, upload, timer, and heartbeat tooling is present. No off-host destination or alert receiver has been configured on a VPS. Stage 6 is not complete until accounts are configured, a scheduled backup uploads successfully, and an encrypted restore drill succeeds.
 
 ## Stage 7: Support multiple users or higher availability only if needed
 
 - [ ] Decide whether user count or concurrent writes justify leaving SQLite.
 - [ ] If needed, add PostgreSQL behind a storage interface and a tested migration from SQLite.
 - [ ] Add individual sign-in, tenant ownership to every record, and enforce ownership in every API query.
-- [ ] Add HTTPS, host-managed secrets, backup and migration recovery, and operational alerts.
 - [ ] Load-test expected user and data volume before selecting production capacity.
 
 **Done when:** migration preserves records, tenant isolation is tested, and measured load has headroom. Skip this stage for a personal local app unless the need is real.

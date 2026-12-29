@@ -1,0 +1,11 @@
+[Unit]
+Description=Run encrypted CareerOS backups daily
+
+[Timer]
+OnCalendar=*-*-* 03:15:00
+RandomizedDelaySec=10m
+Persistent=true
+Unit=careeros-backup.service
+
+[Install]
+WantedBy=timers.target

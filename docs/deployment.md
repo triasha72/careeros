@@ -2,7 +2,7 @@
 
 This setup runs CareerOS as a private, single-user service on a machine you control. It starts the FastAPI service and Streamlit dashboard from one Docker image. SQLite data is kept in a named Docker volume. The ports bind to localhost, so they are not directly reachable from other machines.
 
-This is not a public multi-user deployment. The shared API token is a basic access gate. Do not expose the service directly to the internet or put real candidate data on a public host until proper user authentication, HTTPS termination, access controls, and operational monitoring are in place.
+This is a local private single-user deployment, not a public multi-user service. The shared API token is a basic app-to-API access gate. If moving it to a remote host for one-person use, add a private access layer, HTTPS, origin protection, host-managed secrets, encrypted off-host backup, and monitoring first. Individual CareerOS accounts and per-user data isolation are deferred until multi-user access is needed. Follow the [private hosting plan](private-hosting-plan.md).
 
 ## Start the app
 
@@ -73,7 +73,7 @@ CareerOS also offers `GET /api/backup`, which exports records as JSON. With prod
 
 ### Encrypted off-host backups
 
-For a configured private installation, `scripts/backup-encrypted.sh` creates a consistent SQLite snapshot while the API remains online, compresses it, encrypts it to an `age` public recipient, and removes encrypted backups older than the configured retention period. Install Docker Compose and `age`, create an `age` key pair, and place the private backup folder on storage separate from the app host. Set `AGE_RECIPIENT`, `CAREEROS_BACKUP_DIR`, and optionally `CAREEROS_BACKUP_RETENTION_DAYS` in the shell, then schedule the script daily with the host scheduler. Store the private age key separately from the encrypted backup. The repository does not know or configure your off-host destination, so the first successful scheduled run and restore remain deployment acceptance checks.
+For the VPS deployment, `scripts/backup-encrypted.sh` creates a consistent SQLite snapshot while the API remains online, compresses and encrypts it to an `age` public recipient, uploads it with `rclone`, verifies the remote object, and prunes the local staging folder. It requires `AGE_RECIPIENT`, `CAREEROS_BACKUP_DIR`, `CAREEROS_BACKUP_REMOTE`, `CAREEROS_BACKUP_HEARTBEAT_URL`, and `CAREEROS_APP_ENV_FILE`. Configure the private R2 bucket and host-owned rclone configuration first. The systemd backup timer is in `deploy/systemd/`. The [VPS deployment guide](vps-deployment.md) covers account and bucket setup, secret-file permissions, timer installation, alert verification, and restore checks. Keep the `age` private key outside both the VPS and backup bucket.
 
 To check an archive, decrypt it with the age private key into a protected temporary directory, decompress the SQLite file, and run `sqlite3 <file> 'PRAGMA integrity_check;'`. For restore, stop both services, keep a copy of the current data, decrypt and decompress the chosen snapshot, then place the database at `/app/data/careeros.db` in the volume before starting CareerOS. Confirm `PRAGMA integrity_check` returns `ok`, check the health endpoints, and inspect representative records before deleting the previous volume copy.
 
@@ -92,7 +92,7 @@ curl -X POST http://127.0.0.1:18000/api/privacy/delete-data \
 
 This resets the profile and removes evidence, experiences, achievements, jobs, applications, outreach, company research, and suppression entries from the active database. Export first if you may need the records. This does not delete older JSON exports, Docker volume archives, or resume files downloaded by the browser; remove those separately. There is no automatic retention deletion.
 
-The browser dashboard keeps a manually entered token in session storage for the current tab; closing that tab clears it. Streamlit still uses the server-configured token to call the API. Neither is an individual account system. Use this only as a private single-user service until proper authentication and user-level data separation are implemented.
+The browser dashboard keeps a manually entered token in session storage for the current tab; closing that tab clears it. Streamlit still uses the server-configured token to call the API. Neither is an individual account system. The selected VPS plan adds a Tailscale-only access boundary for one trusted user. Individual CareerOS accounts and user-level data separation remain a later multi-user stage.
 
 ## Restore a volume backup
 
@@ -127,4 +127,4 @@ Set `CAREEROS_GREENHOUSE_BOARDS`, `CAREEROS_LEVER_BOARDS`, or `CAREEROS_ASHBY_BO
 
 ## Before making the service public
 
-A public deployment needs individual user accounts and authorization, HTTPS enforced by a trusted reverse proxy, rate limits, secure secret management, a managed database or carefully operated persistent storage, automated off-host backups with restore drills, and logs/alerts that avoid leaking resume or application data. This repository's shared token and SQLite volume do not provide those controls.
+A public multi-user deployment needs individual user accounts and authorization, HTTPS enforced by a trusted reverse proxy, rate limits, secure secret management, a managed database or carefully operated persistent storage, automated off-host backups with restore drills, and logs/alerts that avoid leaking resume or application data. A private remote single-user deployment has a smaller access scope, but still needs the remote-access and recovery controls in the [private hosting plan](private-hosting-plan.md). This repository's shared token and SQLite volume do not provide those controls by themselves.
