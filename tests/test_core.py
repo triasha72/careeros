@@ -88,3 +88,37 @@ def test_resume_export_formats():
         docx=c.post('/api/resume/export/docx',json=payload)
     assert pdf.status_code==200 and pdf.content.startswith(b'%PDF')
     assert docx.status_code==200 and docx.content.startswith(b'PK')
+
+def test_board_sync_updates_existing_listing_without_duplicate_or_losing_application(tmp_path):
+    from careeros.models import Application, JobInput
+    s=Store(str(tmp_path/'board.db'))
+    first=JobInput(title='ML Engineer',company='Example',description='Original job description with enough detail.',url='https://example.com/jobs/1',source='greenhouse')
+    s.sync_board('greenhouse','example',[(first,'greenhouse:example:1')])
+    saved=s.jobs()[0]
+    s.add_application(Application(id='app-1',job_id=saved.id))
+    updated=JobInput(title='Senior ML Engineer',company='Example',description='Updated job description with more detail.',url='https://example.com/jobs/1',source='greenhouse')
+    duplicate=JobInput(title='Senior ML Engineer',company='Example',description='Updated job description with more detail.',url='https://example.com/jobs/1',source='greenhouse')
+    s.sync_board('greenhouse','example',[(updated,'greenhouse:example:1'),(duplicate,'greenhouse:example:1')])
+    jobs=s.jobs()
+    assert len(jobs)==1
+    assert jobs[0].id==saved.id
+    assert jobs[0].title=='Senior ML Engineer'
+    assert jobs[0].is_open is True
+    assert s.applications()[0].job_id==saved.id
+
+def test_board_sync_closes_missing_roles_only_after_successful_snapshot(tmp_path, monkeypatch):
+    import asyncio
+    from careeros import discovery
+    from careeros.models import JobInput
+    s=Store(str(tmp_path/'board.db'))
+    job=JobInput(title='ML Engineer',company='Example',description='A sufficiently detailed role description.',source='greenhouse')
+    s.sync_board('greenhouse','example',[(job,'greenhouse:example:1')])
+    monkeypatch.setattr(discovery,'configured_boards',lambda:{'greenhouse':['example'],'lever':[],'ashby':[]})
+    async def failed(_board):
+        raise RuntimeError('temporary board failure')
+    monkeypatch.setattr(discovery,'greenhouse',failed)
+    report=asyncio.run(discovery.refresh(s))
+    assert report['errors'] and s.jobs()[0].is_open is True
+    monkeypatch.setattr(discovery,'greenhouse',lambda _board: asyncio.sleep(0,result=[]))
+    report=asyncio.run(discovery.refresh(s))
+    assert not report['errors'] and s.jobs()[0].is_open is False
