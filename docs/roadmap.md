@@ -70,7 +70,7 @@ The daily workflow is only partly automated today. CareerOS does not search Link
 - [x] Set API request body limits. Review API server and reverse-proxy log settings before remote use.
 - [x] Review resume size and content handling, including file signatures and DOCX expansion bounds.
 
-**Progress:** export and deletion controls, request limits, and resume checks are implemented. The first hosted version is private and single-user, so individual accounts and user isolation are deferred to Stage 7. Private access, host secrets, backup setup, and restore checks remain open. See the [private hosting plan](private-hosting-plan.md).
+**Progress:** export and deletion controls, request limits, and resume checks are implemented. The first hosted version is private and single-user, so individual accounts and user isolation are deferred to Stage 7. Oracle Free Tier A1 launch attempts in Monterrey returned an AD-1 capacity error, so no VPS is provisioned. Private access, host secrets, backup setup, and restore checks remain open. See the [private hosting plan](private-hosting-plan.md).
 
 ## Stage 3: Strengthen the role-to-application workflow
 

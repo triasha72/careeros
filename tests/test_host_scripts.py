@@ -1,3 +1,10 @@
+def test_environment_files_are_ignored_except_the_example():
+    private_env = subprocess.run(["git", "check-ignore", "--quiet", ".env.production"], cwd=ROOT)
+    example_env = subprocess.run(["git", "check-ignore", "--quiet", ".env.example"], cwd=ROOT)
+    assert private_env.returncode == 0
+    assert example_env.returncode == 1
+
+
 import os
 import stat
 import subprocess

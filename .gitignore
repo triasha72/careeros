@@ -4,4 +4,6 @@ __pycache__/
 *.py[cod]
 data/
 .env
+.env.*
+!.env.example
 .DS_Store

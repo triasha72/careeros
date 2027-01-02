@@ -98,3 +98,7 @@ Cloudflare Access may remain as an outer access layer, but it does not replace t
 - [ ] Configure uptime, disk, and backup alerts.
 - [ ] Verify upload limits, export, and deletion through the protected route.
 - [ ] Only then copy real personal records to the remote service.
+
+## Current hosting status
+
+Oracle Cloud Free Tier A1 launch attempts in Monterrey returned an AD-1 capacity error, so no VPS is provisioned. Private access, host secrets, encrypted off-host backup, alerting, and restore checks remain unconfigured. The app must stay local until those steps are completed.

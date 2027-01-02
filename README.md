@@ -92,7 +92,7 @@ Candidate and outreach data remain local by default. Do not add private contact 
 pytest
 ```
 
-CI also validates the Docker Compose file and starts the Streamlit server long enough to check its health endpoint. Run the Compose check locally with a disposable token:
+CI runs the test suite, validates the Docker Compose file, starts the Streamlit server long enough to check its health endpoint, and builds both Docker images. Run the Compose check locally with a disposable token:
 
 ```bash
 CAREEROS_API_TOKEN=ci-only-token docker compose config --quiet
