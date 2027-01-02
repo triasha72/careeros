@@ -6,7 +6,7 @@ from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.responses import StreamingResponse, JSONResponse
 from fastapi import Request
 import hmac, os
-from .evaluation import evaluate
+from .evaluation import evaluate, evaluate_by_role_family
 from .matching import rank_achievements, score_achievements
 from .discovery import refresh, scheduled_refresh
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -375,6 +375,8 @@ def rank_saved_jobs(method: str="tfidf"):
 def evaluate_rankers(labels: RelevanceLabels):
     by_id={x.id:x for x in store.jobs()}; unknown=set(labels.relevance)-set(by_id)
     if unknown: raise HTTPException(422,"Every relevance label must refer to a saved job ID")
+    unknown_families=set(labels.role_families)-set(labels.relevance)
+    if unknown_families: raise HTTPException(422,"Every role family must refer to a labelled saved job ID")
     achievements=store.get_all("achievements",Achievement); output={}
     for method in ("keyword","tfidf","hybrid","semantic"):
         try:
@@ -383,12 +385,13 @@ def evaluate_rankers(labels: RelevanceLabels):
                 job=by_id[id]
                 evidence_score=max(score_achievements(job.title+" "+job.description,achievements,method).values(),default=0)
                 scored.append((evidence_score,id))
-            ranked=[id for _,id in sorted(scored,reverse=True)]
+            ranked=[id for _,id in sorted(scored,key=lambda item:(item[0],item[1]),reverse=True)]
             output[method]=evaluate(ranked,labels.relevance,labels.k)
+            output[method]["by_role_family"]=evaluate_by_role_family(ranked,labels.relevance,labels.role_families,labels.k)
         except RuntimeError as exc: output[method]={"available":False,"detail":str(exc)}
     distribution={str(level):sum(value==level for value in labels.relevance.values()) for level in (0,1,2,3)}
     distribution.update({str(score):sum(value==score for value in labels.relevance.values()) for score in sorted(set(labels.relevance.values())) if score not in (0,1,2,3)})
-    return {"results":output,"sample_size":len(labels.relevance),"label_distribution":distribution,"note":"Scores may use decimals from 0 to 3. Precision and recall count any score above 0 as relevant, while NDCG uses the full graded score. Fewer than 30 varied roles is an initial check, not validation. Report results by role family and review errors manually."}
+    return {"results":output,"sample_size":len(labels.relevance),"role_family_labels":len(labels.role_families),"label_distribution":distribution,"note":"Scores may use decimals from 0 to 3. Precision and recall count any score above 0 as relevant, while NDCG uses the full graded score. Unlabelled roles are excluded from family metrics. Fewer than 30 varied roles is an initial check, not validation. Report results by role family and review errors manually."}
 
 
 @app.get("/api/digest")

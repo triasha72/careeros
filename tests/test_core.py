@@ -15,6 +15,9 @@ def test_hybrid_analysis_and_claim_grounding(tmp_path, monkeypatch):
     a=job_analysis(s,__import__('careeros.models',fromlist=['JobInput']).JobInput(**j))
     assert a.fit_score > 0 and a.evidence
     assert all(not e.verified for e in a.evidence)
+    assert a.evidence_matches
+    assert all(match.review_note and match.evidence_ids == a.evidence[index].evidence_ids for index, match in enumerate(a.evidence_matches))
+    assert a.score_limitations
 
 def test_job_save_and_outreach_suppression(tmp_path, monkeypatch):
     monkeypatch.setenv('CAREEROS_DB',str(tmp_path/'test.db'))
@@ -104,6 +107,8 @@ def test_board_sync_updates_existing_listing_without_duplicate_or_losing_applica
     assert jobs[0].id==saved.id
     assert jobs[0].title=='Senior ML Engineer'
     assert jobs[0].is_open is True
+    assert len(jobs[0].source_history) == 1
+    assert jobs[0].source_history[0].source == "greenhouse"
     assert s.applications()[0].job_id==saved.id
 
 def test_board_sync_closes_missing_roles_only_after_successful_snapshot(tmp_path, monkeypatch):
@@ -122,3 +127,54 @@ def test_board_sync_closes_missing_roles_only_after_successful_snapshot(tmp_path
     monkeypatch.setattr(discovery,'greenhouse',lambda _board: asyncio.sleep(0,result=[]))
     report=asyncio.run(discovery.refresh(s))
     assert not report['errors'] and s.jobs()[0].is_open is False
+    assert s.jobs()[0].source_history[0].is_open is False
+
+
+def test_role_family_metrics_use_only_labeled_roles():
+    from careeros.evaluation import evaluate_by_role_family
+
+    result = evaluate_by_role_family(
+        ["a", "b", "c"],
+        {"a": 3, "b": 0, "c": 2},
+        {"a": "ML", "b": "ML", "c": "Simulation"},
+        k=2,
+    )
+    assert result["ML"]["labelled_jobs"] == 2
+    assert result["ML"]["precision_at_k"] == 0.5
+    assert result["Simulation"]["labelled_jobs"] == 1
+    try:
+        evaluate_by_role_family(["a"], {"a": 2}, {"unknown": "ML"}, k=1)
+    except ValueError as exc:
+        assert "labelled roles" in str(exc)
+    else:
+        raise AssertionError("unknown role-family labels must fail")
+
+
+def test_application_workflow_keeps_unverified_claims_in_review(tmp_path):
+    from careeros.models import Achievement, JobInput
+    from careeros.orchestrator import run_application_workflow
+
+    store = Store(str(tmp_path / "workflow.db"))
+    store.put(
+        "achievements",
+        "Achievement",
+        Achievement(
+            id="workflow-achievement",
+            statement="Built a Python model for engineering data.",
+            skills=["Python", "machine learning"],
+            evidence_ids=[],
+            verified=False,
+        ),
+    )
+    result = run_application_workflow(
+        store,
+        JobInput(
+            title="Scientific ML Engineer",
+            company="Example",
+            description="Python and machine learning experience for engineering models is required.",
+        ),
+    )
+    assert result["resume"]["experience"]
+    assert result["claim_checks"][0]["supported"] is False
+    assert result["claim_checks"][0]["review_required"] is True
+    assert result["trace"][-1]["status"] == "needs_review"

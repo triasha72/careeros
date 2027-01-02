@@ -68,6 +68,26 @@ class Store:
     def get(self, table, model, id):
         with self.connect() as d: row=d.execute(f"SELECT data FROM {table} WHERE id=?",(id,)).fetchone()
         return load(model,row[0]) if row else None
+
+    def record_job_source(self, job, source, url, external_id=None, is_open=True, now=None):
+        now = now or datetime.now(timezone.utc)
+        normalized_url = normalize_job_url(url)
+        current = next((item for item in job.source_history if item.source == source and item.external_id == external_id and normalize_job_url(item.url) == normalized_url), None)
+        if current:
+            current.last_seen_at = now
+            current.is_open = is_open
+            current.closed_at = None if is_open else (current.closed_at or now)
+            current.url = url or current.url
+            return current
+        if external_id:
+            for item in job.source_history:
+                if item.source == source and item.external_id == external_id and item.is_open:
+                    item.is_open = False
+                    item.closed_at = now
+        item = JobSourceRecord(source=source or "manual", url=url or "", external_id=external_id, first_seen_at=now, last_seen_at=now, is_open=is_open, closed_at=None if is_open else now)
+        job.source_history.append(item)
+        return item
+
     def add_job(self, job):
         existing=self.jobs()
         for saved in existing:
@@ -76,12 +96,14 @@ class Store:
             same_manual=bool(not job.url and not saved.url and (saved.title.casefold(),saved.company.casefold(),saved.location.casefold())==(job.title.casefold(),job.company.casefold(),job.location.casefold()))
             if same_external or same_url or same_manual:
                 if same_external:
-                    job.id=saved.id; job.created_at=saved.created_at
+                    job.id=saved.id; job.created_at=saved.created_at; job.source_history=saved.source_history
                     saved=job
                 saved.last_seen_at=datetime.now(timezone.utc); saved.is_open=True; saved.closed_at=None
+                self.record_job_source(saved,job.source,job.url,job.external_id)
                 with self.connect() as d: d.execute("UPDATE jobs SET data=? WHERE id=?",(dump(saved),saved.id))
                 return saved
         job.last_seen_at=datetime.now(timezone.utc)
+        self.record_job_source(job,job.source,job.url,job.external_id)
         with self.connect() as d: d.execute("INSERT INTO jobs VALUES(?,?,?)",(job.id,job.external_id,dump(job)))
         return job
     def sync_board(self, source, board, jobs):
@@ -96,9 +118,11 @@ class Store:
                 record.location=job.location; record.url=job.url; record.source=job.source
                 record.posted_at=job.posted_at; record.last_seen_at=datetime.now(timezone.utc)
                 record.is_open=True; record.closed_at=None
+                self.record_job_source(record,job.source,job.url,external_id)
                 with self.connect() as d: d.execute("UPDATE jobs SET data=? WHERE id=?",(dump(record),record.id))
             else:
                 record=Job(id=uid(),external_id=external_id,last_seen_at=datetime.now(timezone.utc),**job.model_dump())
+                self.record_job_source(record,job.source,job.url,external_id)
                 with self.connect() as d: d.execute("INSERT INTO jobs VALUES(?,?,?)",(record.id,record.external_id,dump(record)))
             if record.external_id.startswith(prefix): seen.add(record.external_id)
             saved+=1
@@ -110,6 +134,9 @@ class Store:
                 record=load(Job,row["data"])
                 if record.is_open:
                     record.is_open=False; record.closed_at=now
+                    for source_record in record.source_history:
+                        if source_record.external_id == row["external_id"]:
+                            source_record.is_open=False; source_record.closed_at=now
                     d.execute("UPDATE jobs SET data=? WHERE id=?",(dump(record),row["id"]))
         return saved
     def jobs(self): return self.get_all("jobs",Job)

@@ -292,3 +292,62 @@ def test_personal_data_deletion_requires_exact_confirmation(tmp_path, monkeypatc
     assert store.jobs() == []
     assert store.applications() == []
     assert store.research_notes() == []
+
+
+
+def test_job_url_tracking_parameters_deduplicate_but_keep_source_history(tmp_path):
+    store = Store(str(tmp_path / "source-history.db"))
+    first = JobInput(
+        title="ML Engineer",
+        company="Example",
+        description="Python model deployment and evaluation are required.",
+        url="https://example.com/jobs/42?utm_source=linkedin",
+        source="manual",
+    )
+    saved = save_job(store, first)
+    second = JobInput(
+        title="ML Engineer",
+        company="Example",
+        description="Python model deployment and evaluation are required.",
+        url="http://example.com/jobs/42/?utm_medium=feed",
+        source="greenhouse",
+    )
+    duplicate = save_job(store, second)
+
+    assert duplicate.id == saved.id
+    assert len(store.jobs()) == 1
+    assert {record.source for record in duplicate.source_history} == {"manual", "greenhouse"}
+    assert all(record.is_open for record in duplicate.source_history)
+
+
+def test_ranking_api_returns_metrics_for_explicit_role_families(tmp_path, monkeypatch):
+    store = make_store(tmp_path, monkeypatch)
+    first = save_job(store, JobInput(
+        title="Scientific ML Engineer",
+        company="Example",
+        description="Python and scientific machine learning for engineering models.",
+    ))
+    second = save_job(store, JobInput(
+        title="Forward Deployed Engineer",
+        company="Example",
+        description="Python pipelines and customer delivery for deployed systems.",
+    ))
+
+    with TestClient(api_module.app) as client:
+        response = client.post(
+            "/api/evaluation/ranking",
+            json={
+                "relevance": {first.id: 3, second.id: 1},
+                "role_families": {
+                    first.id: "Scientific ML",
+                    second.id: "Forward deployed engineering",
+                },
+                "k": 2,
+            },
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["role_family_labels"] == 2
+    assert body["results"]["keyword"]["by_role_family"]["Scientific ML"]["labelled_jobs"] == 1
+    assert body["results"]["keyword"]["by_role_family"]["Forward deployed engineering"]["labelled_jobs"] == 1

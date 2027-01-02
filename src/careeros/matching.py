@@ -67,7 +67,21 @@ def retrieve(description: str, achievements: list[Achievement], limit=8):
     return rank_achievements(description,achievements,"tfidf",limit)
 
 def analyze(title,company,description,achievements,job_id=None,method="tfidf"):
-    q=set(tokenize(title+" "+description)); evidence=rank_achievements(title+" "+description,achievements,method)
+    query_text=title+" "+description
+    q=set(tokenize(query_text))
+    scores=score_achievements(query_text,achievements,method)
+    evidence=rank_achievements(query_text,achievements,method)
+    evidence_matches=[]
+    for item in evidence:
+        terms=sorted(q & set(tokenize(_achievement_text(item))))
+        evidence_matches.append({
+            "achievement_id":item.id,
+            "retrieval_score":float(scores.get(item.id,0.0)),
+            "matching_terms":terms,
+            "evidence_ids":list(item.evidence_ids),
+            "verified":item.verified,
+            "review_note":"Verified in the candidate record; still confirm this evidence fits the posting." if item.verified else "Candidate evidence has not been verified. Review its source before using it.",
+        })
     skill_pool={s.lower():s for a in achievements for s in a.skills}
     matched=[v for k,v in skill_pool.items() if set(tokenize(k))<=q]
     common=["Kubernetes","AWS","GCP","MLOps","CUDA","distributed training","LLM evaluation","SQL","Docker","production deployment","Spark","TensorFlow","JAX"]
@@ -80,4 +94,4 @@ def analyze(title,company,description,achievements,job_id=None,method="tfidf"):
     strengths=[f"{s} appears in candidate experience records." for s in matched[:5]] or ["No direct skill match was found in the current profile."]
     gaps=[f"The profile does not yet show evidence for {s}." for s in missing] or ["Review the full requirements; the current profile cannot confirm additional gaps."]
     contribution=[f"Apply documented experience in {', '.join(matched[:4])} to the role's stated work."] if matched else ["Identify a concrete contribution and add relevant evidence to the profile before using this analysis."]
-    return {"job_id":job_id,"title":title,"company":company,"fit_score":score,"matched_skills":matched,"missing_skills":missing,"evidence":evidence,"strengths":strengths,"gaps":gaps,"contribution":contribution,"recommendation":"Prioritize for review" if score>=65 else "Review requirements and evidence before prioritizing"}
+    return {"job_id":job_id,"title":title,"company":company,"fit_score":score,"matched_skills":matched,"missing_skills":missing,"evidence":evidence,"evidence_matches":evidence_matches,"score_limitations":"Text overlap and the number of retrieved records are a first-pass aid. They do not confirm qualification, context, or job fit.","strengths":strengths,"gaps":gaps,"contribution":contribution,"recommendation":"Prioritize for review" if score>=65 else "Review requirements and evidence before prioritizing"}

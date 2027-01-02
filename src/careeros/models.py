@@ -88,6 +88,15 @@ class JobInput(BaseModel):
     source: str = "manual"
     posted_at: date | None = None
 
+class JobSourceRecord(BaseModel):
+    source: str
+    url: str = ""
+    external_id: str | None = None
+    first_seen_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    last_seen_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    is_open: bool = True
+    closed_at: datetime | None = None
+
 class Job(JobInput):
     id: str
     external_id: str | None = None
@@ -95,6 +104,7 @@ class Job(JobInput):
     last_seen_at: datetime | None = None
     closed_at: datetime | None = None
     is_open: bool = True
+    source_history: list[JobSourceRecord] = Field(default_factory=list)
 
 class ApplicationStageEvent(BaseModel):
     status: ApplicationStatus
@@ -138,6 +148,14 @@ class OutreachDraft(BaseModel):
     follow_up_date: date | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+class EvidenceMatch(BaseModel):
+    achievement_id: str
+    retrieval_score: float
+    matching_terms: list[str] = Field(default_factory=list)
+    evidence_ids: list[str] = Field(default_factory=list)
+    verified: bool = False
+    review_note: str
+
 class JobAnalysis(BaseModel):
     job_id: str | None = None
     title: str
@@ -151,6 +169,8 @@ class JobAnalysis(BaseModel):
     contribution: list[str]
     recommendation: str
     score_method: str = "Transparent weighted keyword and evidence match"
+    evidence_matches: list[EvidenceMatch] = Field(default_factory=list)
+    score_limitations: str = "Text overlap is a first-pass aid. It does not confirm qualification, context, or job fit."
 
 class EvidenceReview(BaseModel):
     verified: bool
@@ -160,6 +180,7 @@ class DeletePersonalDataRequest(BaseModel):
 
 class RelevanceLabels(BaseModel):
     relevance: dict[str, float] = Field(min_length=1)
+    role_families: dict[str, str] = Field(default_factory=dict, max_length=100)
     @field_validator("relevance")
     @classmethod
     def finite_relevance(cls, value):

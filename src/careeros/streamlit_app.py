@@ -184,7 +184,7 @@ def show_candidacy():
         st.warning(f"**{decisions.get(result['decision'], result['decision'])}.** {result['reason']}")
         analysis = result["analysis"]
         st.metric("First-pass evidence match", f"{analysis['fit_score']} / 100")
-        st.caption("This score is not an estimate of interview odds.")
+        st.caption(analysis.get("score_limitations", "Text overlap is a first-pass aid. Review the full posting and supporting records."))
         col_a, col_b = st.columns(2)
         with col_a:
             st.markdown("**Evidence that matches**")
@@ -194,6 +194,9 @@ def show_candidacy():
                         f"- {item['statement']} "
                         f"({'verified' if item['verified'] else 'needs candidate review'})"
                     )
+                    match=next((row for row in analysis.get("evidence_matches",[]) if row["achievement_id"]==item["id"]),None)
+                    if match:
+                        st.caption("Text overlap: " + (", ".join(match["matching_terms"]) or "No shared keywords shown") + " · " + match["review_note"])
                     source_detail=next((row for row in result.get("evidence_sources",[]) if row["achievement_id"]==item["id"]),None)
                     if source_detail and source_detail["sources"]:
                         for source in source_detail["sources"]:
