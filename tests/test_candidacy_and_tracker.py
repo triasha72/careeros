@@ -440,6 +440,8 @@ def test_expiry_closes_only_unapplied_old_jobs_and_preserves_application_history
     saved = add_job("old-saved", "Saved role")
     applied = add_job("old-applied", "Applied role")
     recent = add_job("recent", "Recent role")
+    recent.created_at = now - timedelta(days=10)
+    store.put("jobs", Job, recent)
     store.add_application(Application(id="saved-app", job_id=saved.id, status=ApplicationStatus.SAVED))
     applied_app = Application(
         id="applied-app",
