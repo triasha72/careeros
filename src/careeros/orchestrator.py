@@ -31,6 +31,7 @@ def build_application_graph(store):
     def candidate_evaluation(state: ApplicationState):
         job=JobInput.model_validate(state["job"]); achievements=[Achievement.model_validate(x) for x in state["achievements"]]
         report=analyze(job.title,job.company,job.description,achievements)
+        report["evidence"]=[item.model_dump(mode="json") for item in report["evidence"]]
         report["score_method"]="TF-IDF retrieval and evidence coverage"
         return {"analysis":report,"trace":state["trace"]+[{"step":"Candidate evaluation","status":"complete","detail":f"Fit review produced {report['fit_score']}/100 with {len(report['evidence'])} linked records."}]}
 

@@ -20,9 +20,9 @@ def normalize_job_url(value: str | None) -> str:
         port = parts.port
         netloc = host if port in (None, 80, 443) else f"{host}:{port}"
         query = urlencode(
-            (key, item)
+            [(key, item)
             for key, item in parse_qsl(parts.query, keep_blank_values=True)
-            if key.lower() not in _TRACKING_QUERY_KEYS and not key.lower().startswith("utm_")
+            if key.lower() not in _TRACKING_QUERY_KEYS and not key.lower().startswith("utm_")]
         )
         path = parts.path.rstrip("/") or "/"
         return urlunsplit(("https", netloc, path, query, ""))

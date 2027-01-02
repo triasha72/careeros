@@ -145,7 +145,7 @@ def test_role_family_metrics_use_only_labeled_roles():
     try:
         evaluate_by_role_family(["a"], {"a": 2}, {"unknown": "ML"}, k=1)
     except ValueError as exc:
-        assert "labelled roles" in str(exc)
+        assert "relevance labels" in str(exc)
     else:
         raise AssertionError("unknown role-family labels must fail")
 
