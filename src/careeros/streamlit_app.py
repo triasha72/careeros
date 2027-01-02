@@ -356,6 +356,8 @@ def show_tracker():
         job = jobs.get(app["job_id"], {})
         title = f"{job.get('title', 'Saved role')} — {job.get('company', 'Unknown company')}"
         with st.expander(f"{title} · {STATUS_LABELS.get(app['status'], app['status'])}"):
+            if not job.get("is_open", True):
+                st.caption("This posting is closed or expired. Your application history is kept.")
             with st.form(f"application-{app['id']}"):
                 status = st.selectbox(
                     "Current stage",

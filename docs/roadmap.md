@@ -19,7 +19,7 @@ Today, these are implemented as data-backed features and controlled workflow ste
 ## Current workflows
 
 1. **Role application review:** enter a job description and official posting URL, assess hard requirements, add dated source notes, review matches and gaps, then tailor supported experience.
-2. **Job tracking:** follow saved roles through applications, HR calls, interviews, offers, and rejections with notes and follow-up dates.
+2. **Job tracking:** follow saved roles through applications, HR calls, interviews, offers, and rejections with notes and follow-up dates. Un-applied postings are marked closed after 30 days, with their tracker records retained.
 3. **Job discovery:** collect public Greenhouse and Lever listings and schedule refreshes while the API is running.
 4. **Career development:** compare saved role descriptions with recorded skills and surface possible gaps.
 
@@ -134,3 +134,8 @@ The daily workflow is only partly automated today. CareerOS does not search Link
 CareerOS is a private, single-user product in code. Docker Compose binds the app to localhost, checks service health, and restarts containers. The repository includes VPS instructions, encrypted backup tooling, health and backup heartbeat timers, and a recovery runbook. These files do not prove that a live host, backup destination, or alert receiver has been configured. Follow the [production-readiness checklist](production-readiness.md) and record the host-side checks before relying on the service with important data.
 
 The app includes per-achievement matching explanations, optional role-family metrics, source-history records, data export/deletion routes, and a fixed reviewable workflow. These features still need candidate review in real use. The app is not ready for public multi-user access. It does not provide individual accounts or tenant isolation. Broader job discovery uses market-specific public search links and manually reviewed career-site postings. Automatic imports remain limited to configured public Greenhouse, Lever, and Ashby feeds. Research-site content is user-supplied and reviewed; CareerOS does not automatically inspect Reddit, Glassdoor, Indeed, or LinkedIn.
+
+
+## Listing retention
+
+Un-applied postings are marked closed once they have been saved for 30 days. The clock restarts when a closed posting is seen again and reopened. CareerOS keeps the listing, source history, and any application record. Application statuses beyond “Saved” are excluded from automatic expiry. The cleanup runs once at API startup and hourly thereafter. This limits stale active listings without erasing application history.

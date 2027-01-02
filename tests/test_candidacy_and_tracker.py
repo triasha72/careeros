@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timezone, timedelta
 import shutil
 
 from fastapi.testclient import TestClient
@@ -12,6 +12,7 @@ from careeros.models import (
     CompanyResearchNote,
     Evidence,
     EvidenceType,
+    Job,
     JobInput,
     ResearchCategory,
 )
@@ -414,3 +415,91 @@ def test_check_application_does_not_match_same_role_in_different_known_location(
 
     assert response.status_code == 200
     assert response.json()["matches"] == []
+
+
+def test_expiry_closes_only_unapplied_old_jobs_and_preserves_application_history(tmp_path, monkeypatch):
+    store = make_store(tmp_path, monkeypatch)
+    now = datetime(2027, 1, 5, 12, tzinfo=timezone.utc)
+    old = now - timedelta(days=31)
+
+    def add_job(job_id, title):
+        return store.add_job(
+            Job(
+                id=job_id,
+                title=title,
+                company="Example",
+                location="Remote",
+                description="Build production machine learning systems using Python.",
+                url=f"https://example.com/jobs/{job_id}",
+                source="company_career_site",
+                created_at=old,
+            )
+        )
+
+    untracked = add_job("old-untracked", "Untracked role")
+    saved = add_job("old-saved", "Saved role")
+    applied = add_job("old-applied", "Applied role")
+    recent = add_job("recent", "Recent role")
+    store.add_application(Application(id="saved-app", job_id=saved.id, status=ApplicationStatus.SAVED))
+    applied_app = Application(
+        id="applied-app",
+        job_id=applied.id,
+        status=ApplicationStatus.APPLIED,
+        notes="Recruiter confirmed receipt.",
+        stage_history=[
+            ApplicationStageEvent(status=ApplicationStatus.SAVED),
+            ApplicationStageEvent(status=ApplicationStatus.APPLIED),
+        ],
+    )
+    store.add_application(applied_app)
+    saved_snapshot = store.get("applications", Application, applied_app.id)
+
+    assert store.expire_unapplied_jobs(now=now) == 2
+    jobs = {job.id: job for job in store.jobs()}
+    assert jobs[untracked.id].is_open is False
+    assert jobs[saved.id].is_open is False
+    assert jobs[applied.id].is_open is True
+    assert jobs[recent.id].is_open is True
+    assert jobs[untracked.id].closed_at == now
+    assert store.get("applications", Application, "saved-app").status == ApplicationStatus.SAVED
+    kept_application = store.get("applications", Application, applied_app.id)
+    assert kept_application.model_dump() == saved_snapshot.model_dump()
+    assert jobs[untracked.id].source_history[0].is_open is False
+    assert jobs[untracked.id].source_history[0].closed_at == now
+
+
+def test_reopened_expired_posting_gets_fresh_retention_window(tmp_path, monkeypatch):
+    store = make_store(tmp_path, monkeypatch)
+    now = datetime(2027, 1, 5, 12, tzinfo=timezone.utc)
+    old = now - timedelta(days=31)
+    job = store.add_job(
+        Job(
+            id="reposted",
+            title="ML Engineer",
+            company="Example",
+            description="Build production machine learning systems using Python.",
+            url="https://example.com/jobs/reposted",
+            source="company_career_site",
+            created_at=old,
+        ),
+        now=now,
+    )
+    assert store.expire_unapplied_jobs(now=now) == 1
+    assert store.get("jobs", Job, job.id).is_open is False
+
+    reopened = store.add_job(
+        Job(
+            id="new-feed-id",
+            title="ML Engineer",
+            company="Example",
+            description="Build production machine learning systems using Python.",
+            url="https://example.com/jobs/reposted",
+            source="company_career_site",
+        ),
+        now=now + timedelta(days=1),
+    )
+    assert reopened.id == job.id
+    assert reopened.is_open is True
+    assert reopened.created_at > old
+    assert store.expire_unapplied_jobs(now=now + timedelta(days=30)) == 0
+    assert store.get("jobs", Job, job.id).is_open is True

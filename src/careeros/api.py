@@ -27,12 +27,30 @@ scheduler=BackgroundScheduler()
 @asynccontextmanager
 async def lifespan(app):
     store.init()
-    boards=os.getenv("CAREEROS_GREENHOUSE_BOARDS","").strip() or os.getenv("CAREEROS_LEVER_BOARDS","").strip()
+    store.expire_unapplied_jobs()
+    scheduler.add_job(
+        store.expire_unapplied_jobs,
+        "interval",
+        hours=1,
+        id="expire-unapplied-jobs",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+    boards = any(
+        os.getenv(name, "").strip()
+        for name in (
+            "CAREEROS_GREENHOUSE_BOARDS",
+            "CAREEROS_LEVER_BOARDS",
+            "CAREEROS_ASHBY_BOARDS",
+        )
+    )
     if boards:
         hour=max(0,min(23,int(os.getenv("CAREEROS_DAILY_HOUR","7"))))
         minute=max(0,min(59,int(os.getenv("CAREEROS_DAILY_MINUTE","0"))))
         timezone_name=os.getenv("CAREEROS_TIMEZONE","America/New_York")
         scheduler.add_job(lambda: scheduled_refresh(store),"cron",hour=hour,minute=minute,timezone=ZoneInfo(timezone_name),id="daily-job-discovery",replace_existing=True)
+    if not scheduler.running:
         scheduler.start()
     try: yield
     finally:

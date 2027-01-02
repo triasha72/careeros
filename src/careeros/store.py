@@ -1,7 +1,7 @@
 import json, os, sqlite3, uuid
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from .models import *
 
 
@@ -88,22 +88,28 @@ class Store:
         job.source_history.append(item)
         return item
 
-    def add_job(self, job):
+    def add_job(self, job, now=None):
+        now = now or datetime.now(timezone.utc)
         existing=self.jobs()
         for saved in existing:
             same_external=bool(job.external_id and saved.external_id==job.external_id)
             same_url=bool(job.url and saved.url and normalize_job_url(saved.url)==normalize_job_url(job.url))
             same_manual=bool(not job.url and not saved.url and (saved.title.casefold(),saved.company.casefold(),saved.location.casefold())==(job.title.casefold(),job.company.casefold(),job.location.casefold()))
             if same_external or same_url or same_manual:
+                was_closed = not saved.is_open
                 if same_external:
-                    job.id=saved.id; job.created_at=saved.created_at; job.source_history=saved.source_history
+                    job.id=saved.id
+                    job.created_at=now if was_closed else saved.created_at
+                    job.source_history=saved.source_history
                     saved=job
-                saved.last_seen_at=datetime.now(timezone.utc); saved.is_open=True; saved.closed_at=None
-                self.record_job_source(saved,job.source,job.url,job.external_id)
+                elif was_closed:
+                    saved.created_at=now
+                saved.last_seen_at=now; saved.is_open=True; saved.closed_at=None
+                self.record_job_source(saved,job.source,job.url,job.external_id,now=now)
                 with self.connect() as d: d.execute("UPDATE jobs SET data=? WHERE id=?",(dump(saved),saved.id))
                 return saved
-        job.last_seen_at=datetime.now(timezone.utc)
-        self.record_job_source(job,job.source,job.url,job.external_id)
+        job.last_seen_at=now
+        self.record_job_source(job,job.source,job.url,job.external_id,now=now)
         with self.connect() as d: d.execute("INSERT INTO jobs VALUES(?,?,?)",(job.id,job.external_id,dump(job)))
         return job
     def sync_board(self, source, board, jobs):
@@ -114,9 +120,12 @@ class Store:
                 row=d.execute("SELECT id,data FROM jobs WHERE external_id=?",(external_id,)).fetchone()
             if row:
                 record=load(Job,row["data"])
+                was_closed = not record.is_open
                 record.title=job.title; record.company=job.company; record.description=job.description
                 record.location=job.location; record.url=job.url; record.source=job.source
                 record.posted_at=job.posted_at; record.last_seen_at=datetime.now(timezone.utc)
+                if was_closed:
+                    record.created_at=record.last_seen_at
                 record.is_open=True; record.closed_at=None
                 self.record_job_source(record,job.source,job.url,external_id)
                 with self.connect() as d: d.execute("UPDATE jobs SET data=? WHERE id=?",(dump(record),record.id))
@@ -139,6 +148,35 @@ class Store:
                             source_record.is_open=False; source_record.closed_at=now
                     d.execute("UPDATE jobs SET data=? WHERE id=?",(dump(record),row["id"]))
         return saved
+    def expire_unapplied_jobs(self, now=None):
+        """Close postings after 30 days while retaining job and application records."""
+        now = now or datetime.now(timezone.utc)
+        cutoff = now - timedelta(days=30)
+        expired = 0
+        with self.connect() as d:
+            rows = d.execute(
+                "SELECT jobs.id, jobs.data FROM jobs "
+                "LEFT JOIN applications ON applications.job_id = jobs.id"
+            ).fetchall()
+            for row in rows:
+                job = load(Job, row["data"])
+                if not job.is_open or job.created_at > cutoff:
+                    continue
+                application_row = d.execute(
+                    "SELECT data FROM applications WHERE job_id = ?", (row["id"],)
+                ).fetchone()
+                if application_row and load(Application, application_row["data"]).status != ApplicationStatus.SAVED:
+                    continue
+                job.is_open = False
+                job.closed_at = now
+                for source_record in job.source_history:
+                    if source_record.is_open:
+                        source_record.is_open = False
+                        source_record.closed_at = now
+                d.execute("UPDATE jobs SET data = ? WHERE id = ?", (dump(job), row["id"]))
+                expired += 1
+        return expired
+
     def jobs(self): return self.get_all("jobs",Job)
     def add_application(self,a):
         with self.connect() as d: d.execute("INSERT INTO applications VALUES(?,?,?) ON CONFLICT(job_id) DO UPDATE SET data=excluded.data",(a.id,a.job_id,dump(a)))

@@ -21,6 +21,10 @@ Application code does not intentionally log request bodies. Hosting platforms, r
 - Database deletion does not erase existing JSON exports, copied database files, encrypted backups, or downloaded resume files. Remove those separately according to the retention policy for the storage location.
 - Before removal, keep a backup only if the candidate intends to retain the data. Test the deletion flow on disposable data first.
 
+## Job posting retention
+
+Un-applied job postings are marked closed after 30 days from when they are saved or reopened. Closing a posting removes it from active recommendations and marks open source records closed. It does not delete the saved job, application record, notes, interview events, or stage history. Jobs marked beyond “Saved” are excluded from automatic expiry. Cleanup runs at API startup and hourly while the API is running.
+
 ## Retention and future accounts
 
 The private owner is responsible for deciding how long to keep applications, research, exports, and backups. The repository's backup configuration can expire uploaded files after the selected retention period, but it does not automatically delete old local exports or every copy outside the app database.
