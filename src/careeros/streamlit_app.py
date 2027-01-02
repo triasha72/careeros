@@ -126,7 +126,7 @@ def show_candidacy():
     if company and title:
         market_result = api(f"/api/job-sources?market={quote_plus(market)}&title={quote_plus(title)}&location={quote_plus(location)}&company={quote_plus(company)}")
         if market_result and market_result.get("sources"):
-            st.subheader(f"Job sources for {market_result[\"market_label\"]}")
+            st.subheader("Job sources for " + market_result.get("market_label", market))
             source_columns = st.columns(3)
             for index, source in enumerate(market_result["sources"]):
                 with source_columns[index % 3]:
