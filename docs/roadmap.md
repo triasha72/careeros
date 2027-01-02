@@ -34,7 +34,7 @@ The daily workflow is only partly automated today. CareerOS does not search Link
 | M3: Job analysis | Shipped: first-pass evidence score, strengths, and gaps |
 | M4: Agent workflows | Partial: controlled deterministic LangGraph workflow; no LLM agents yet |
 | M5: Resume engineering | Shipped baseline PDF/DOCX generation with source-linked claims; human review remains required |
-| M6: Job discovery | Partial: Greenhouse, Lever, and Ashby; no permitted LinkedIn integration |
+| M6: Job discovery | Partial: Greenhouse, Lever, and Ashby public feeds, plus market-specific search links and manual company career-site intake |
 | M7: Daily intelligence | Partial: scheduled board refresh and API digest; no email delivery or complete multi-source search |
 | M8: Deployment | Shipped local Docker setup and CI; no public multi-user hosting or operations service |
 
@@ -97,6 +97,7 @@ The daily workflow is only partly automated today. CareerOS does not search Link
 ## Stage 5: Improve public job discovery
 
 - [x] Add the Ashby public job posting feed alongside Greenhouse and Lever.
+- [x] Add market-specific public search links and manual intake for reviewed company career-site postings without crawling arbitrary sites.
 - [x] Store first-seen time, last-seen time, and closed state for feed listings.
 - [x] Reconcile listings after a complete successful board refresh; a failed board fetch does not close its jobs.
 - [x] Add isolated regression coverage for duplicate listing IDs, updated listings, application links, and failed refreshes.
@@ -104,7 +105,7 @@ The daily workflow is only partly automated today. CareerOS does not search Link
 - [ ] Add an opt-in daily report after source coverage and ranking quality are measured.
 - [x] Keep LinkedIn and review-site research to permitted integrations or user-supplied notes; do not scrape.
 
-**Progress:** Ashby is implemented. Broader source coverage, field-quality checks, and measured daily prioritization remain open.
+**Progress:** Ashby is implemented. Market search links cover several regions, and company postings can be saved with their original URL and pasted description. These links do not collect listings. Broader permitted feeds, field-quality checks, and measured daily prioritization remain open.
 
 ## Stage 6: Add recovery and maintenance checks
 

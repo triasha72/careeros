@@ -109,7 +109,9 @@ def show_candidacy():
         title = left.text_input("Role title")
         company = right.text_input("Company")
         location = st.text_input("Location")
-        job_url = st.text_input("Official job posting URL")
+        job_url = st.text_input("Company career site or posting URL")
+        market = st.selectbox("Target job market", ["global", "north_america", "uk_ireland", "europe", "india", "australia_nz", "singapore", "other"], format_func=lambda value: {"global":"Global","north_america":"United States and Canada","uk_ireland":"United Kingdom and Ireland","europe":"Europe","india":"India","australia_nz":"Australia and New Zealand","singapore":"Singapore","other":"Other market"}[value])
+        posting_source = st.selectbox("Posting source", ["company_career_site", "manual"], format_func=lambda value: "Company career site" if value == "company_career_site" else "Other source")
         description = st.text_area("Full job description", height=220)
         gates_text = st.text_area(
             "Required qualifications and practical gates",
@@ -122,6 +124,14 @@ def show_candidacy():
         submitted = st.form_submit_button("Assess candidacy", type="primary")
 
     if company and title:
+        market_result = api(f"/api/job-sources?market={quote_plus(market)}&title={quote_plus(title)}&location={quote_plus(location)}&company={quote_plus(company)}")
+        if market_result and market_result.get("sources"):
+            st.subheader(f"Job sources for {market_result[\"market_label\"]}")
+            source_columns = st.columns(3)
+            for index, source in enumerate(market_result["sources"]):
+                with source_columns[index % 3]:
+                    st.link_button(source["name"], source["url"], use_container_width=True)
+            st.caption("These open public search results. Review the employer posting yourself and paste its URL and description into CareerOS. Arbitrary career pages are not fetched automatically.")
         st.subheader("Research the role")
         cols = st.columns(3)
         for index, (label, url) in enumerate(role_research_links(company, title).items()):
@@ -151,7 +161,7 @@ def show_candidacy():
                     "location": location,
                     "url": job_url,
                     "description": description,
-                    "source": "manual",
+                    "source": posting_source,
                 },
                 "hard_gates": gates,
             },
@@ -270,7 +280,8 @@ def show_application_tools():
     with st.form("application_tools"):
         title=st.text_input("Role title",key="tools_title")
         company=st.text_input("Company",key="tools_company")
-        job_url=st.text_input("Official job posting URL",key="tools_url")
+        job_url=st.text_input("Company career site or posting URL",key="tools_url")
+        posting_source=st.selectbox("Posting source",["company_career_site","manual"],format_func=lambda value:"Company career site" if value=="company_career_site" else "Other source",key="tools_source")
         description=st.text_area("Full job description",height=180,key="tools_description")
         action=st.radio("Prepare",["Compare tailored resume with saved profile","Build interview practice prompts"],horizontal=True)
         submitted=st.form_submit_button("Prepare review",type="primary")
@@ -278,7 +289,7 @@ def show_application_tools():
         if len(description.strip())<20:
             st.error("Paste the current job description first.")
             return
-        payload={"title":title,"company":company,"description":description,"url":job_url,"source":"manual"}
+        payload={"title":title,"company":company,"description":description,"url":job_url,"source":posting_source}
         endpoint="/api/resume/compare" if action.startswith("Compare") else "/api/interview/prep"
         result=api(endpoint,"POST",payload)
         if result:

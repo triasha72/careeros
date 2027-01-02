@@ -20,6 +20,7 @@ from .store import Store, uid
 from .services import job_analysis, save_job, tailor, resume_comparison, interview_prep, outreach_draft, outreach_metrics, resume_pdf, resume_docx, extract_resume_text
 from .orchestrator import run_application_workflow
 from .collectors import ashby, greenhouse, lever, github_readme
+from .market_sources import market_options, search_links
 
 store=Store()
 scheduler=BackgroundScheduler()
@@ -227,6 +228,13 @@ def candidacy_review(request: CandidacyReviewInput):
         "verified_matched_achievements":len(verified_matches),
         "caveat":"Public reviews and profiles are incomplete and may not represent the full applicant pool or hiring process. Confirm gates from the current official job posting.",
     }
+@app.get("/api/job-sources")
+def job_search_sources(market: str = "global", title: str = "", location: str = "", company: str = ""):
+    try:
+        return {"markets": market_options(), **search_links(market, title, location, company)}
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
 @app.post("/api/jobs/collect/{source}/{board}")
 async def collect_jobs(source:str,board:str):
     try:
