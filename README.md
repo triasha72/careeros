@@ -4,7 +4,7 @@
 
 The long-term direction is a multi-agent platform with specialist steps for candidate knowledge, job discovery, company research, candidacy evaluation, resume engineering, claim verification, and career development. The current product already has the core records, matching, resume workflow, source notes, tracker, and a controlled LangGraph workflow. That workflow is deterministic today; it does not run seven independent LLM agents. We are building the evidence and evaluation foundations first so future model-assisted steps can be checked and reviewed.
 
-See the [product and technical roadmap](docs/roadmap.md) for the workflow architecture, shipped milestones, and staged plan.
+See the [product and technical roadmap](docs/roadmap.md) for the workflow architecture, shipped milestones, and staged plan. The [production-readiness checklist](docs/production-readiness.md) separates code already in the repository from setup that still needs to be completed on the private host.
 
 CareerOS is a career workspace for evidence-backed job matching, application tracking, resume tailoring and professional outreach. Its key rule is simple: generated materials can reorganize and clarify verified experience, but cannot add unsupported claims.
 
@@ -17,7 +17,7 @@ CareerOS is a career workspace for evidence-backed job matching, application tra
 - Tailored PDF and DOCX resume exports; all selected claims link to candidate records.
 - Offline ranking metrics: Precision@K, Recall@K and NDCG@K.
 - Tailored resume draft generation as structured content, with each bullet linked to source evidence.
-- Job intake from Greenhouse, Lever, and Ashby public board endpoints, plus market-specific search links and manual intake for company career-site postings. URL and source ID deduplication, listing seen/closed tracking, scheduled discovery, and a daily digest.
+- Job intake from Greenhouse, Lever, and Ashby public board endpoints, plus market-specific search links and manual intake for company career-site postings. URL and source ID deduplication that removes common tracking parameters, source labels in the application tracker, listing seen/closed tracking, scheduled discovery, and a daily digest.
 - Sourced company research notes, outreach drafts and outcomes, suppression list and basic response metrics.
 - Application pipeline tracker with saved, awaiting-response, HR, screening, interview-round, offer, rejection and withdrawal states, plus notes and follow-up dates.
 - Candidate evidence review, achievement approval, workflow trace, skill gap summary and JSON backup.

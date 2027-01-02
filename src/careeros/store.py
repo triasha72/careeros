@@ -1,7 +1,33 @@
 import json, os, sqlite3, uuid
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from pathlib import Path
 from datetime import datetime, timezone
 from .models import *
+
+
+_TRACKING_QUERY_KEYS = {"fbclid", "gclid", "mc_cid", "mc_eid", "gh_src", "ref", "trk"}
+
+def normalize_job_url(value: str | None) -> str:
+    """Normalize a public posting URL for duplicate checks while preserving role IDs."""
+    raw = (value or "").strip()
+    if not raw:
+        return ""
+    try:
+        parts = urlsplit(raw)
+        host = (parts.hostname or "").lower()
+        if not host:
+            return raw.rstrip("/")
+        port = parts.port
+        netloc = host if port in (None, 80, 443) else f"{host}:{port}"
+        query = urlencode(
+            (key, item)
+            for key, item in parse_qsl(parts.query, keep_blank_values=True)
+            if key.lower() not in _TRACKING_QUERY_KEYS and not key.lower().startswith("utm_")
+        )
+        path = parts.path.rstrip("/") or "/"
+        return urlunsplit(("https", netloc, path, query, ""))
+    except ValueError:
+        return raw.rstrip("/")
 
 def uid() -> str: return str(uuid.uuid4())
 
@@ -46,7 +72,7 @@ class Store:
         existing=self.jobs()
         for saved in existing:
             same_external=bool(job.external_id and saved.external_id==job.external_id)
-            same_url=bool(job.url and saved.url and saved.url.rstrip("/")==job.url.rstrip("/"))
+            same_url=bool(job.url and saved.url and normalize_job_url(saved.url)==normalize_job_url(job.url))
             same_manual=bool(not job.url and not saved.url and (saved.title.casefold(),saved.company.casefold(),saved.location.casefold())==(job.title.casefold(),job.company.casefold(),job.location.casefold()))
             if same_external or same_url or same_manual:
                 if same_external:
