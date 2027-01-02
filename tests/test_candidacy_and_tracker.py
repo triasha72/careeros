@@ -351,3 +351,66 @@ def test_ranking_api_returns_metrics_for_explicit_role_families(tmp_path, monkey
     assert body["role_family_labels"] == 2
     assert body["results"]["keyword"]["by_role_family"]["Scientific ML"]["labelled_jobs"] == 1
     assert body["results"]["keyword"]["by_role_family"]["Forward deployed engineering"]["labelled_jobs"] == 1
+
+
+def test_check_application_finds_previously_applied_company_role(tmp_path, monkeypatch):
+    store = make_store(tmp_path, monkeypatch)
+    saved = save_job(
+        store,
+        JobInput(
+            title="ML Engineer",
+            company="Example, LLC",
+            location="San Francisco, CA",
+            description="Build and evaluate machine learning models in Python.",
+            url="https://example.com/careers/role-42",
+        ),
+    )
+    store.add_application(
+        Application(
+            id="applied-role",
+            job_id=saved.id,
+            status=ApplicationStatus.APPLIED_NO_RESPONSE,
+        )
+    )
+    candidate = {
+        "title": "ML-Engineer",
+        "company": "Example LLC",
+        "location": "San Francisco CA",
+        "description": "Build and evaluate machine learning models in Python.",
+        "url": "https://jobs.example.com/opening/role-42",
+    }
+
+    with TestClient(api_module.app) as client:
+        response = client.post("/api/jobs/check-application", json=candidate)
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["already_applied"] is True
+    assert result["matches"][0]["job_id"] == saved.id
+    assert result["matches"][0]["status"] == "applied_no_response"
+
+
+def test_check_application_does_not_match_same_role_in_different_known_location(tmp_path, monkeypatch):
+    store = make_store(tmp_path, monkeypatch)
+    saved = save_job(
+        store,
+        JobInput(
+            title="ML Engineer",
+            company="Example",
+            location="San Francisco",
+            description="Build and evaluate machine learning models in Python.",
+        ),
+    )
+    store.add_application(Application(id="different-city", job_id=saved.id, status=ApplicationStatus.APPLIED))
+    candidate = {
+        "title": "ML Engineer",
+        "company": "Example",
+        "location": "New York",
+        "description": "Build and evaluate machine learning models in Python.",
+    }
+
+    with TestClient(api_module.app) as client:
+        response = client.post("/api/jobs/check-application", json=candidate)
+
+    assert response.status_code == 200
+    assert response.json()["matches"] == []

@@ -17,9 +17,9 @@ CareerOS is a career workspace for evidence-backed job matching, application tra
 - Tailored PDF and DOCX resume exports; all selected claims link to candidate records.
 - Offline ranking metrics: Precision@K, Recall@K and NDCG@K, with optional role-family breakdowns from reviewed labels.
 - Tailored resume draft generation as structured content, with each bullet linked to source evidence.
-- Job intake from Greenhouse, Lever, and Ashby public board endpoints, plus market-specific search links and manual intake for company career-site postings. URL and source ID deduplication, source history with first/last-seen state, listing open/closed tracking, scheduled discovery, and a daily digest.
+- Job intake from Greenhouse, Lever, and Ashby public board endpoints, plus market-specific search links and manual intake for company career-site postings. URL and source ID deduplication, source history with first/last-seen state, a pre-save warning for matching company/role/location records, listing open/closed tracking, scheduled discovery, and a daily digest.
 - Sourced company research notes, outreach drafts and outcomes, suppression list and basic response metrics.
-- Application pipeline tracker with saved, awaiting-response, HR, screening, interview-round, offer, rejection and withdrawal states, plus notes and follow-up dates.
+- Application pipeline tracker with saved, awaiting-response, HR, screening, interview-round, offer, rejection and withdrawal states, plus notes and follow-up dates. Before saving, CareerOS checks for a matching company and role and warns when an existing tracker record may already cover it.
 - Candidate evidence review, achievement approval, workflow trace, skill gap summary and JSON backup.
 - Browser dashboard and optional Streamlit dashboard backed by the same REST API and local SQLite store.
 - Role-research links for Reddit, Indeed, Glassdoor, Blind/Fishbowl, public professional profiles, and official company materials. Research is recorded as user-reviewed, source-linked notes; the app does not claim to browse or verify those sources automatically.

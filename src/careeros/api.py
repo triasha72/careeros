@@ -5,7 +5,7 @@ from io import BytesIO
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.responses import StreamingResponse, JSONResponse
 from fastapi import Request
-import hmac, os
+import hmac, os, re
 from .evaluation import evaluate, evaluate_by_role_family
 from .matching import rank_achievements, score_achievements
 from .discovery import refresh, scheduled_refresh
@@ -121,6 +121,39 @@ def review_achievement(achievement_id: str, review: EvidenceReview):
 def evidence(): return store.get_all("evidence",Evidence)
 @app.post("/api/evidence")
 def add_evidence(x:Evidence): return store.put("evidence","Evidence",x)
+@app.post("/api/jobs/check-application")
+def check_existing_application(j: JobInput):
+    def role_key(value: str) -> str:
+        return re.sub(r"[^a-z0-9]+", "", value.casefold())
+    company_key = role_key(j.company)
+    title_key = role_key(j.title)
+    location_key = role_key(j.location)
+    applications = {item.job_id: item for item in store.applications()}
+    matches = []
+    for saved in store.jobs():
+        if role_key(saved.company) != company_key or role_key(saved.title) != title_key:
+            continue
+        saved_location = role_key(saved.location)
+        if location_key and saved_location and location_key != saved_location:
+            continue
+        application = applications.get(saved.id)
+        status = application.status.value if application else "saved"
+        matches.append({
+            "job_id": saved.id,
+            "title": saved.title,
+            "company": saved.company,
+            "location": saved.location,
+            "url": saved.url,
+            "source": saved.source,
+            "status": status,
+            "already_applied": status != "saved",
+        })
+    return {
+        "matches": matches,
+        "already_applied": any(item["already_applied"] for item in matches),
+        "note": "A match is based on the same company and role title, with location checked when both entries include one. Review the posting before treating it as the same opening.",
+    }
+
 @app.post("/api/jobs")
 def create_job(j:JobInput): return save_job(store,j)
 @app.get("/api/jobs")
